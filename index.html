@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#08080a" />
+  <meta name="description" content="Командний додаток ВК Млин Чернівці" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>ВК МЛИН Чернівці — Team Hub</title>
+  <style>
+    :root {
+      --bg-main: #08080a;
+      --bg-card: #121216;
+      --bg-card-soft: #18181e;
+      --border: #27272f;
+      --red: #dc2626;
+      --red-light: #ef4444;
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-main);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 42%, #29060a 0%, #09090c 58%, #000000 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: hidden;
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.75s ease;
+    }
+
+    .splash-screen.fade-out {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #splash-sparks-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .splash-aura {
+      position: absolute;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.38) 0%, rgba(185, 28, 28, 0.12) 48%, transparent 72%);
+      filter: blur(24px);
+      opacity: 0;
+      transform: scale(0.6);
+      animation: splashAuraPulse 2.6s ease-out 0.1s forwards;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .splash-ring-wrap {
+      position: relative;
+      z-index: 3;
+      width: 280px;
+      height: 296px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .splash-energy-ring {
+      position: absolute;
+      inset: -8px;
+      width: calc(100% + 16px);
+      height: calc(100% + 16px);
+      animation: splashRingSpin 10s linear infinite;
+      opacity: 0.65;
+      pointer-events: none;
+    }
+
+    .splash-crest-stage {
+      position: relative;
+      width: 246px;
+      height: 266px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.8) translateY(16px);
+      animation: splashEntrance 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+    }
+
+    .splash-crest-float {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      border-radius: 30px;
+      filter: drop-shadow(0 18px 38px rgba(220, 38, 38, 0.52));
+      animation: splashFloat 3s ease-in-out 1s infinite;
+    }
+
+    .splash-crest-float::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      left: -135%;
+      width: 75%;
+      height: 145%;
+      background: linear-gradient(105deg, transparent 15%, rgba(255, 255, 255, 0.32) 50%, transparent 85%);
+      transform: skewX(-22deg);
+      animation: splashLightSweep 1.2s cubic-bezier(0.4, 0, 0.2, 1) 0.95s forwards;
+      pointer-events: none;
+    }
+
+    .crest-anim-outer {
+      stroke-dasharray: 760;
+      stroke-dashoffset: 760;
+      animation: crestDrawLine 0.95s cubic-bezier(0.33, 1, 0.68, 1) 0.12s forwards;
+    }
+
+    .crest-anim-inner {
+      stroke-dasharray: 720;
+      stroke-dashoffset: 720;
+      animation: crestDrawLine 0.9s cubic-bezier(0.33, 1, 0.68, 1) 0.24s forwards;
+    }
+
+    .crest-anim-ball {
+      opacity: 0;
+      transform-origin: 120px 58px;
+      transform: scale(0.65) rotate(-25deg);
+      animation: crestBallPop 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.36s forwards;
+    }
+
+    .crest-anim-m {
+      opacity: 0;
+      transform: translateY(-12px);
+      animation: crestSlideIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.52s forwards;
+    }
+
+    .crest-anim-title {
+      opacity: 0;
+      transform-origin: 120px 158px;
+      transform: scale(0.88);
+      animation: crestTitlePop 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.68s forwards;
+    }
+
+    .crest-anim-res {
+      opacity: 0;
+      transform: translateY(12px);
+      animation: crestSlideIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.82s forwards;
+    }
+
+    .splash-footer-ui {
+      position: relative;
+      z-index: 3;
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      animation: splashFadeIn 0.5s ease 0.85s forwards;
+    }
+
+    .splash-bar-wrap {
+      width: 186px;
+      height: 4px;
+      background: #18181b;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(239, 68, 68, 0.25);
+    }
+
+    .splash-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #991b1b, #ef4444, #ffffff);
+      animation: splashBarGrow 2.1s cubic-bezier(0.4, 0, 0.2, 1) 0.25s forwards;
+    }
+
+    @keyframes splashEntrance {
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes splashFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes splashAuraPulse {
+      0% { opacity: 0; transform: scale(0.6); }
+      50% { opacity: 1; transform: scale(1.08); }
+      100% { opacity: 0.85; transform: scale(1); }
+    }
+
+    @keyframes splashRingSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes crestDrawLine {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes crestBallPop {
+      to { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes crestSlideIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes crestTitlePop {
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes splashLightSweep {
+      to { left: 165%; }
+    }
+
+    @keyframes splashFadeIn {
+      to { opacity: 1; }
+    }
+
+    @keyframes splashBarGrow {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding-bottom: 92px;
+      position: relative;
+    }
+
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(8, 8, 10, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding-top: max(42px, env(safe-area-inset-top, 42px));
+      padding-bottom: 12px;
+      padding-left: 14px;
+      padding-right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-ghost {
+      background: var(--bg-card-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .input-field {
+      width: 100%;
+      background: #0b0b0e;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .input-field:focus {
+      border-color: var(--red-light);
+    }
+
+    .badge-red {
+      background: rgba(220, 38, 38, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .vote-pill-yes {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #6ee7b7;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+
+    .vote-pill-maybe {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fcd34d;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+
+    .vote-pill-no {
+      display: inline-block;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+
+    .vote-pill-pending {
+      display: inline-block;
+      background: rgba(161, 161, 170, 0.1);
+      border: 1px solid rgba(161, 161, 170, 0.25);
+      color: #a1a1aa;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+
+    .court-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: linear-gradient(180deg, #1b0b0d 0%, #121216 100%);
+      border: 2px solid rgba(239, 68, 68, 0.45);
+      border-radius: 16px;
+      padding: 12px;
+      position: relative;
+    }
+
+    .court-net {
+      grid-column: 1 / -1;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #f87171;
+      padding-bottom: 6px;
+      border-bottom: 2px dashed rgba(239, 68, 68, 0.5);
+      margin-bottom: 4px;
+    }
+
+    .court-zone {
+      background: rgba(9, 9, 11, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .game-arena-wrap {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #23090c 0%, #0d0d11 65%, #070709 100%);
+      border: 1px solid rgba(239, 68, 68, 0.32);
+      box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.9);
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    #volley-game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    .game-hud-pill {
+      background: rgba(9, 9, 11, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      z-index: 40;
+      background: rgba(10, 10, 13, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px calc(env(safe-area-inset-bottom, 8px) + 8px);
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+
+    .nav-btn.active {
+      color: #f87171;
+    }
+
+    .toast-box {
+      position: fixed;
+      top: max(54px, calc(env(safe-area-inset-top, 42px) + 12px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10000;
+      background: #18181f;
+      border: 1px solid rgba(239, 68, 68, 0.65);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.9);
+      display: none;
+      max-width: 92%;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="club-splash" class="splash-screen">
+    <canvas id="splash-sparks-canvas"></canvas>
+    <div class="splash-aura"></div>
+
+    <div class="splash-ring-wrap">
+      <svg class="splash-energy-ring" viewBox="0 0 260 260" fill="none">
+        <circle cx="130" cy="130" r="122" stroke="rgba(239, 68, 68, 0.28)" stroke-width="1.2" stroke-dasharray="18 12 4 12" />
+        <circle cx="130" cy="130" r="114" stroke="rgba(255, 255, 255, 0.12)" stroke-width="1" stroke-dasharray="40 24" />
+      </svg>
+
+      <div class="splash-crest-stage">
+        <div id="splash-crest-container" class="splash-crest-float"></div>
+      </div>
+    </div>
+
+    <div class="splash-footer-ui">
+      <div class="splash-bar-wrap"><div class="splash-bar"></div></div>
+      <div style="font-size:10px;letter-spacing:2.5px;color:#d4d4d8;font-weight:800;text-transform:uppercase;">Team Hub • Чернівці</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast-box"></div>
+  <div id="app"></div>
+
+  <script>
+    // =========================================================================
+    // ОФІЦІЙНИЙ ГЕРБ ВК «МЛИН» ЧЕРНІВЦІ (ДЕТАЛІЗОВАНИЙ ВЕКТОР)
+    // =========================================================================
+    function renderClubCrestSvg(sizePx = 40, animated = false) {
+      const uid = "crest_" + Math.random().toString(36).slice(2, 8);
+      const clsOuter = animated ? "crest-anim-outer" : "";
+      const clsInner = animated ? "crest-anim-inner" : "";
+      const clsBall = animated ? "crest-anim-ball" : "";
+      const clsM = animated ? "crest-anim-m" : "";
+      const clsTitle = animated ? "crest-anim-title" : "";
+      const clsRes = animated ? "crest-anim-res" : "";
+
+      return `
+        <svg width="${sizePx}" height="${Math.round(sizePx * 1.08)}" viewBox="0 0 240 260" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;flex-shrink:0;">
+          <defs>
+            <linearGradient id="${uid}_shieldBg" x1="120" y1="8" x2="120" y2="252" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1A1A20" />
+              <stop offset="50%" stop-color="#0B0B0E" />
+              <stop offset="100%" stop-color="#040406" />
+            </linearGradient>
+            <linearGradient id="${uid}_redBorder" x1="120" y1="14" x2="120" y2="244" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#EF4444" />
+              <stop offset="55%" stop-color="#DC2626" />
+              <stop offset="100%" stop-color="#991B1B" />
+            </linearGradient>
+            <linearGradient id="${uid}_ballMetal" x1="80" y1="18" x2="162" y2="94" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF" />
+              <stop offset="52%" stop-color="#D4D4D8" />
+              <stop offset="85%" stop-color="#71717A" />
+              <stop offset="100%" stop-color="#27272A" />
+            </linearGradient>
+            <linearGradient id="${uid}_ballRed" x1="115" y1="58" x2="156" y2="96" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#EF4444" />
+              <stop offset="100%" stop-color="#7F1D1D" />
+            </linearGradient>
+            <linearGradient id="${uid}_ribbon" x1="0" y1="74" x2="0" y2="140" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#7F1D1D" />
+              <stop offset="45%" stop-color="#EF4444" />
+              <stop offset="100%" stop-color="#DC2626" />
+            </linearGradient>
+            <clipPath id="${uid}_innerClip">
+              <path d="M120 16C143 16 154 27 162 31L207 46V124C207 179 167 219 120 242C73 219 33 179 33 124V46L78 31C86 27 97 16 120 16Z" />
+            </clipPath>
+          </defs>
+
+          <!-- Темна основа щита з верхньою аркою під м'яч -->
+          <path
+            d="M120 8C146 8 158 20 166 24L216 40V125C216 185 172 228 120 252C68 228 24 185 24 125V40L74 24C82 20 94 8 120 8Z"
+            fill="url(#${uid}_shieldBg)"
+          />
+
+          <!-- Вертикальні металеві смуги фону всередині щита -->
+          <g clip-path="url(#${uid}_innerClip)" opacity="0.16">
+            <rect x="42" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="52" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="62" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="72" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="82" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="154" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="164" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="174" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="184" y="42" width="4" height="185" fill="#FFFFFF" />
+            <rect x="194" y="42" width="4" height="185" fill="#FFFFFF" />
+          </g>
+
+          <!-- Зовнішня біла обводка щита -->
+          <path
+            class="${clsOuter}"
+            d="M120 8C146 8 158 20 166 24L216 40V125C216 185 172 228 120 252C68 228 24 185 24 125V40L74 24C82 20 94 8 120 8Z"
+            stroke="#FFFFFF"
+            stroke-width="5.5"
+            stroke-linejoin="round"
+          />
+
+          <!-- Внутрішня яскраво-червона обводка щита -->
+          <path
+            class="${clsInner}"
+            d="M120 16C143 16 154 27 162 31L207 46V124C207 179 167 219 120 242C73 219 33 179 33 124V46L78 31C86 27 97 16 120 16Z"
+            stroke="url(#${uid}_redBorder)"
+            stroke-width="5.5"
+            stroke-linejoin="round"
+          />
+
+          <!-- Волейбольний м'яч у верхній арці -->
+          <g class="${clsBall}">
+            <circle cx="120" cy="58" r="42" fill="#09090B" />
+            <circle cx="120" cy="58" r="38" fill="url(#${uid}_ballMetal)" />
+            <!-- Червоний нижній правий сегмент м'яча -->
+            <path d="M113 78C125 66 140 66 153 75C145 88 131 96 115 95L113 78Z" fill="url(#${uid}_ballRed)" />
+            <!-- Чорні лінії панелей м'яча -->
+            <path d="M85 43C103 29 128 28 153 41" stroke="#09090B" stroke-width="4.2" stroke-linecap="round" />
+            <path d="M83 59C105 46 132 48 156 63" stroke="#09090B" stroke-width="4.2" stroke-linecap="round" />
+            <path d="M93 80C112 66 135 67 151 79" stroke="#09090B" stroke-width="4" stroke-linecap="round" />
+            <path d="M113 21C100 40 97 64 106 92" stroke="#09090B" stroke-width="4.2" stroke-linecap="round" />
+            <path d="M131 23C120 40 118 59 123 78" stroke="#09090B" stroke-width="3.8" stroke-linecap="round" />
+          </g>
+
+          <!-- Велика літера М з червоними вертикальними стрічками -->
+          <g class="${clsM}">
+            <polygon points="79,76 94,86 94,137 79,129" fill="url(#${uid}_ribbon)" />
+            <polygon points="161,76 146,86 146,137 161,129" fill="url(#${uid}_ribbon)" />
+            <path
+              d="M66 133V61L120 99L174 61V133L161 125V83L120 112L79 83V125L66 133Z"
+              fill="#FFFFFF"
+            />
+          </g>
+
+          <!-- Напис ВК МЛИН та ЧЕРНІВЦІ -->
+          <g class="${clsTitle}">
+            <text
+              x="120"
+              y="162"
+              text-anchor="middle"
+              fill="#FFFFFF"
+              font-size="27.5"
+              font-weight="900"
+              font-style="italic"
+              letter-spacing="0.4"
+            >
+              ВК МЛИН
+            </text>
+
+            <polygon points="46,177 77,175 77,179" fill="#EF4444" />
+            <polygon points="194,177 163,175 163,179" fill="#EF4444" />
+
+            <text
+              x="120"
+              y="181"
+              text-anchor="middle"
+              fill="#FFFFFF"
+              font-size="11"
+              font-weight="800"
+              letter-spacing="3.6"
+            >
+              ЧЕРНІВЦІ
+            </text>
+          </g>
+
+          <!-- Силует Чернівецької Резиденції внизу щита -->
+          <g class="${clsRes}" fill="#FFFFFF">
+            <rect x="119" y="186" width="2" height="6" />
+            <rect x="117" y="188" width="6" height="1.5" />
+            <path d="M111 201C111 195 115 191 120 191C125 191 129 195 129 201H111Z" />
+            <rect x="108" y="201" width="24" height="26" rx="1" />
+            <rect x="93" y="209" width="15" height="18" />
+            <rect x="132" y="209" width="15" height="18" />
+            <rect x="83" y="203" width="10" height="24" />
+            <rect x="147" y="203" width="10" height="24" />
+            <path d="M84 203C84 199 86 197 88 197C90 197 92 199 92 203H84Z" />
+            <path d="M148 203C148 199 150 197 152 197C154 197 156 199 156 203H148Z" />
+            <!-- Темні арки та вікна -->
+            <path d="M116 227V218C116 215.5 117.8 214 120 214C122.2 214 124 215.5 124 218V227H116Z" fill="#09090B" />
+            <rect x="112" y="204" width="3" height="6" rx="1.5" fill="#09090B" />
+            <rect x="118.5" y="204" width="3" height="6" rx="1.5" fill="#09090B" />
+            <rect x="125" y="204" width="3" height="6" rx="1.5" fill="#09090B" />
+            <rect x="96" y="214" width="3.5" height="8" rx="1.5" fill="#09090B" />
+            <rect x="102" y="214" width="3.5" height="8" rx="1.5" fill="#09090B" />
+            <rect x="134.5" y="214" width="3.5" height="8" rx="1.5" fill="#09090B" />
+            <rect x="140.5" y="214" width="3.5" height="8" rx="1.5" fill="#09090B" />
+            <rect x="86.5" y="215" width="3" height="8" rx="1.5" fill="#09090B" />
+            <rect x="150.5" y="215" width="3" height="8" rx="1.5" fill="#09090B" />
+          </g>
+        </svg>
+      `;
+    }
+
+    function initSplashSparks() {
+      const canvas = document.getElementById("splash-sparks-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const sparks = Array.from({ length: 36 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.2 + 0.7,
+        vy: -(Math.random() * 0.7 + 0.25),
+        vx: (Math.random() - 0.5) * 0.35,
+        alpha: Math.random() * 0.75 + 0.2,
+        isWhite: Math.random() > 0.72
+      }));
+
+      let active = true;
+      function drawSparks() {
+        if (!active) return;
+        const splashEl = document.getElementById("club-splash");
+        if (!splashEl || splashEl.classList.contains("fade-out")) {
+          active = false;
+          return;
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const s of sparks) {
+          s.x += s.vx;
+          s.y += s.vy;
+          if (s.y < -10) {
+            s.y = canvas.height + 10;
+            s.x = Math.random() * canvas.width;
+          }
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = s.isWhite
+            ? `rgba(255, 255, 255, ${s.alpha.toFixed(2)})`
+            : `rgba(239, 68, 68, ${s.alpha.toFixed(2)})`;
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = s.isWhite ? "rgba(255,255,255,0.6)" : "rgba(239,68,68,0.85)";
+          ctx.fill();
+        }
+        requestAnimationFrame(drawSparks);
+      }
+      drawSparks();
+    }
+
+    function replaySplashScreen() {
+      const sp = document.getElementById("club-splash");
+      const holder = document.getElementById("splash-crest-container");
+      if (!sp || !holder) return;
+      sp.classList.remove("fade-out");
+      holder.innerHTML = renderClubCrestSvg(246, true);
+      initSplashSparks();
+      clearTimeout(sp._hideTimer);
+      sp._hideTimer = setTimeout(() => {
+        sp.classList.add("fade-out");
+      }, 2500);
+    }
+
+    const STORAGE_KEYS = {
+      players: "vk_mlyn_base_players",
+      events: "vk_mlyn_base_events",
+      lineup: "vk_mlyn_base_lineup",
+      session: "vk_mlyn_base_session",
+      adminCreds: "vk_mlyn_base_admin",
+      backendUrl: "vk_mlyn_base_backend",
+      pushLog: "vk_mlyn_base_push_log",
+      gameScores: "vk_mlyn_base_game_scores",
+      updatedAt: "vk_mlyn_base_updated_at"
+    };
+
+    const INITIAL_PLAYERS = [
+      { id: "p1", number: 1, name: "Олександр Ковальчук", role: "Зв'язуючий", height: 186, login: "kovalchuk", pass: "1111", photo: "" },
+      { id: "p2", number: 4, name: "Максим Мельник", role: "Догравальник", height: 192, login: "melnyk", pass: "2222", photo: "" },
+      { id: "p3", number: 7, name: "Дмитро Ткачук", role: "Центральний", height: 198, login: "tkachuk", pass: "3333", photo: "" },
+      { id: "p4", number: 9, name: "Андрій Бойко", role: "Діагональний", height: 195, login: "boyko", pass: "4444", photo: "" },
+      { id: "p5", number: 10, name: "Іван Савчук", role: "Догравальник", height: 189, login: "savchuk", pass: "5555", photo: "" },
+      { id: "p6", number: 12, name: "Тарас Олійник", role: "Центральний", height: 196, login: "oliinyk", pass: "6666", photo: "" },
+      { id: "p7", number: 15, name: "Владислав Руденко", role: "Ліберо", height: 178, login: "rudenko", pass: "7777", photo: "" },
+      { id: "p8", number: 17, name: "Богдан Кравчук", role: "Зв'язуючий", height: 184, login: "kravchuk", pass: "8888", photo: "" },
+      { id: "p9", number: 2, name: "Роман Григорчук", role: "Догравальник", height: 190, login: "hryhorchuk", pass: "9999", photo: "" },
+      { id: "p10", number: 5, name: "Артем Павленко", role: "Діагональний", height: 194, login: "pavlenko", pass: "1010", photo: "" },
+      { id: "p11", number: 11, name: "Євген Шевчук", role: "Центральний", height: 197, login: "shevchuk", pass: "1112", photo: "" },
+      { id: "p12", number: 14, name: "Назар Мороз", role: "Ліберо", height: 180, login: "moroz", pass: "1212", photo: "" }
+    ];
+
+    const INITIAL_LINEUP = {
+      z4: "p2", z3: "p3", z2: "p4",
+      z5: "p5", z6: "p6", z1: "p1",
+      libero: "p7"
+    };
+
+    function readNativeOrLocalRaw(key) {
+      let localVal = null;
+      try {
+        localVal = localStorage.getItem(key);
+      } catch (e) {}
+
+      if (localVal !== null && localVal !== undefined && localVal !== "") {
+        return localVal;
+      }
+
+      try {
+        if (window.AndroidStorage && window.AndroidStorage.getItem) {
+          const nativeVal = window.AndroidStorage.getItem(key);
+          if (nativeVal !== null && nativeVal !== undefined && nativeVal !== "") {
+            try { localStorage.setItem(key, nativeVal); } catch (e) {}
+            return nativeVal;
+          }
+        }
+      } catch (e) {}
+
+      return null;
+    }
+
+    function writeNativeAndLocalRaw(key, rawStr) {
+      let ok = false;
+      try {
+        localStorage.setItem(key, rawStr);
+        ok = true;
+      } catch (e) {}
+
+      try {
+        if (window.AndroidStorage && window.AndroidStorage.setItem) {
+          const savedNative = window.AndroidStorage.setItem(key, rawStr);
+          if (savedNative !== false) ok = true;
+        }
+      } catch (e) {}
+
+      return ok;
+    }
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = readNativeOrLocalRaw(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveJson(key, val) {
+      try {
+        return writeNativeAndLocalRaw(key, JSON.stringify(val));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    let isPullingCloudState = false;
+    let latestFcmToken = "";
+
+    const state = {
+      players: loadJson(STORAGE_KEYS.players, INITIAL_PLAYERS),
+      events: loadJson(STORAGE_KEYS.events, []),
+      lineup: loadJson(STORAGE_KEYS.lineup, INITIAL_LINEUP),
+      session: loadJson(STORAGE_KEYS.session, null),
+      adminCreds: loadJson(STORAGE_KEYS.adminCreds, { name: "Адміністратор", login: "admin", pass: "admin" }),
+      backendUrl: readNativeOrLocalRaw(STORAGE_KEYS.backendUrl) || "",
+      pushLog: loadJson(STORAGE_KEYS.pushLog, []),
+      gameScores: loadJson(STORAGE_KEYS.gameScores, { juggle: {}, spike: {} }),
+      updatedAt: Number(readNativeOrLocalRaw(STORAGE_KEYS.updatedAt)) || 0,
+      loginMode: "player",
+      activeTab: "schedule",
+      rosterFilter: "Всі",
+      selectedZone: null,
+      gameMode: "juggle",
+      showQuickEventForm: false,
+      expandedVoteEvents: {}
+    };
+
+    if (!Array.isArray(state.events)) state.events = [];
+    if (state.gameScores && !state.gameScores.juggle) {
+      state.gameScores = { juggle: state.gameScores, spike: {} };
+    }
+
+    function esc(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toast");
+      if (!box) return;
+      box.textContent = msg;
+      box.style.display = "block";
+      clearTimeout(box._t);
+      box._t = setTimeout(() => {
+        box.style.display = "none";
+      }, 3600);
+    }
+
+    function getTodayFormatted() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yyyy = d.getFullYear();
+      return `${dd}.${mm}.${yyyy}`;
+    }
+
+    function transliterateToLogin(fullName) {
+      const map = {
+        а: "a", б: "b", в: "v", г: "h", ґ: "g", д: "d", е: "e", є: "ye", ж: "zh",
+        з: "z", и: "y", і: "i", ї: "yi", й: "y", к: "k", л: "l", м: "m", н: "n",
+        о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts",
+        ч: "ch", ш: "sh", щ: "shch", ю: "yu", я: "ya", ь: "", "'": "", "’": ""
+      };
+      const parts = (fullName || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const targetWord = parts.length > 1 ? parts[parts.length - 1] : parts[0] || "";
+      let baseLogin = "";
+      for (const ch of targetWord) {
+        if (map[ch] !== undefined) baseLogin += map[ch];
+        else if (/[a-z0-9]/.test(ch)) baseLogin += ch;
+      }
+      if (!baseLogin) baseLogin = "player";
+
+      let candidate = baseLogin;
+      let counter = 2;
+      while (state.players.some((p) => p.login.toLowerCase() === candidate)) {
+        candidate = baseLogin + counter;
+        counter++;
+      }
+      return candidate;
+    }
+
+    function generateRandomPass() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function getCleanBackendUrl() {
+      return (state.backendUrl || "").trim().replace(/\/+$/, "");
+    }
+
+    function isAdminSession() {
+      return Boolean(state.session && state.session.role === "admin");
+    }
+
+    function getCurrentPlayer() {
+      if (!state.session || state.session.role !== "player") return null;
+      return state.players.find((p) => p.id === state.session.playerId) || null;
+    }
+
+    function registerTokenOnBackend(token) {
+      if (!token) return;
+      latestFcmToken = token;
+      const base = getCleanBackendUrl();
+      if (!base || !base.startsWith("http")) return;
+
+      const me = getCurrentPlayer();
+      fetch(base + "/push/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          playerId: me ? me.id : isAdminSession() ? "admin" : "guest",
+          playerName: me ? me.name : isAdminSession() ? state.adminCreds.name : "Гравець",
+          role: isAdminSession() ? "admin" : "player"
+        })
+      }).catch(() => {});
+    }
+
+    window.onNativeFcmToken = function (token) {
+      registerTokenOnBackend(token);
+    };
+
+    // =========================================================================
+    // СИНХРОНІЗАЦІЯ ДАНИХ КОМАНДИ З СЕРВЕРОМ RAILWAY (ЯКЩО ПІДКЛЮЧЕНО)
+    // =========================================================================
+
+    async function pushCloudState() {
+      if (isPullingCloudState) return;
+      const base = getCleanBackendUrl();
+      if (!base || !base.startsWith("http")) return;
+
+      try {
+        await fetch(base + "/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            updatedAt: state.updatedAt || Date.now(),
+            players: state.players,
+            events: state.events,
+            lineup: state.lineup,
+            pushLog: state.pushLog,
+            gameScores: state.gameScores
+          })
+        });
+      } catch (e) {}
+    }
+
+    async function pullCloudState(silent = true) {
+      const base = getCleanBackendUrl();
+      if (!base || !base.startsWith("http")) {
+        if (!silent) showToast("Вкажіть адресу сервера у вкладці «Адмін» для синхронізації між телефонами");
+        return;
+      }
+
+      try {
+        const res = await fetch(base + "/state");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.ok || !data.state) {
+          if (state.events.length > 0 || state.updatedAt > 0) {
+            pushCloudState();
+          }
+          if (!silent) showToast("Дані на сервері оновлено!");
+          return;
+        }
+
+        const remote = data.state;
+        const remoteUpdated = Number(remote.updatedAt) || 0;
+
+        if (state.updatedAt > remoteUpdated && state.events.length > 0) {
+          pushCloudState();
+          if (!silent) showToast("Локальні зміни відправлено на сервер!");
+          return;
+        }
+
+        isPullingCloudState = true;
+        if (Array.isArray(remote.players) && remote.players.length > 0) {
+          state.players = remote.players;
+        }
+        if (Array.isArray(remote.events)) {
+          if (remote.events.length > 0 || state.events.length === 0) {
+            state.events = remote.events;
+          }
+        }
+        if (remote.lineup && typeof remote.lineup === "object") state.lineup = remote.lineup;
+        if (Array.isArray(remote.pushLog)) state.pushLog = remote.pushLog;
+        if (remote.gameScores && typeof remote.gameScores === "object") {
+          ["juggle", "spike"].forEach((mode) => {
+            if (remote.gameScores[mode]) {
+              Object.keys(remote.gameScores[mode]).forEach((k) => {
+                const rv = Number(remote.gameScores[mode][k]) || 0;
+                const lv = Number(state.gameScores[mode][k]) || 0;
+                if (rv > lv) state.gameScores[mode][k] = rv;
+              });
+            }
+          });
+        }
+
+        if (remoteUpdated > state.updatedAt) {
+          state.updatedAt = remoteUpdated;
+          writeNativeAndLocalRaw(STORAGE_KEYS.updatedAt, String(state.updatedAt));
+        }
+
+        saveJson(STORAGE_KEYS.players, state.players);
+        saveJson(STORAGE_KEYS.events, state.events);
+        saveJson(STORAGE_KEYS.lineup, state.lineup);
+        saveJson(STORAGE_KEYS.pushLog, state.pushLog);
+        saveJson(STORAGE_KEYS.gameScores, state.gameScores);
+        isPullingCloudState = false;
+
+        render();
+        if (!silent) showToast("Дані команди оновлено!");
+      } catch (e) {
+        isPullingCloudState = false;
+        if (!silent) showToast("Не вдалося підключитися до сервера");
+      }
+    }
+
+    function persist(syncToCloud = true) {
+      if (syncToCloud) {
+        state.updatedAt = Date.now();
+        writeNativeAndLocalRaw(STORAGE_KEYS.updatedAt, String(state.updatedAt));
+      }
+
+      saveJson(STORAGE_KEYS.players, state.players);
+      saveJson(STORAGE_KEYS.events, state.events);
+      saveJson(STORAGE_KEYS.lineup, state.lineup);
+      saveJson(STORAGE_KEYS.adminCreds, state.adminCreds);
+      saveJson(STORAGE_KEYS.pushLog, state.pushLog);
+      saveJson(STORAGE_KEYS.gameScores, state.gameScores);
+      writeNativeAndLocalRaw(STORAGE_KEYS.backendUrl, state.backendUrl || "");
+
+      if (state.session) {
+        saveJson(STORAGE_KEYS.session, state.session);
+      } else {
+        try { localStorage.removeItem(STORAGE_KEYS.session); } catch (e) {}
+        try {
+          if (window.AndroidStorage && window.AndroidStorage.removeItem) {
+            window.AndroidStorage.removeItem(STORAGE_KEYS.session);
+          }
+        } catch (e) {}
+      }
+
+      if (syncToCloud) pushCloudState();
+    }
+
+    // =========================================================================
+    // ЕКРАН ВХОДУ
+    // =========================================================================
+
+    function renderLoginScreen() {
+      const isAdm = state.loginMode === "admin";
+      return `
+        <div class="app-shell" style="padding:24px 16px;display:flex;flex-direction:column;justify-content:center;">
+          <div style="display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px;">
+            <div style="filter:drop-shadow(0 10px 24px rgba(220,38,38,0.45));margin-bottom:10px;">
+              ${renderClubCrestSvg(116, false)}
+            </div>
+            <div style="font-size:24px;font-weight:900;font-style:italic;letter-spacing:1px;">ВК «МЛИН»</div>
+            <div style="font-size:11px;color:#f87171;font-weight:800;letter-spacing:3px;text-transform:uppercase;">Чернівці • Team Hub</div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#09090b;padding:4px;border-radius:12px;">
+              <button type="button" onclick="state.loginMode='player';render();" class="${!isAdm ? "btn-primary" : "btn-ghost"}" style="border:none;">🏐 Гравець</button>
+              <button type="button" onclick="state.loginMode='admin';render();" class="${isAdm ? "btn-primary" : "btn-ghost"}" style="border:none;">🛡 Адмін</button>
+            </div>
+
+            <input id="login-input" class="input-field" placeholder="${isAdm ? "Логін адміна (admin)" : "Логін гравця"}" />
+            <input id="pass-input" type="password" class="input-field" placeholder="Пароль" />
+
+            <button type="button" onclick="handleLogin()" class="btn-primary" style="padding:12px;font-size:13px;">
+              Увійти в команду
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleLogin() {
+      const login = (document.getElementById("login-input")?.value || "").trim().toLowerCase();
+      const pass = (document.getElementById("pass-input")?.value || "").trim();
+
+      if (state.loginMode === "admin") {
+        if (login === state.adminCreds.login.toLowerCase() && pass === state.adminCreds.pass) {
+          state.session = { role: "admin" };
+          state.activeTab = "schedule";
+          persist(false);
+          if (latestFcmToken) registerTokenOnBackend(latestFcmToken);
+          pullCloudState(true);
+          render();
+        } else {
+          showToast("Невірний логін або пароль адміністратора");
+        }
+      } else {
+        const player = state.players.find((p) => p.login.toLowerCase() === login && p.pass === pass);
+        if (player) {
+          state.session = { role: "player", playerId: player.id };
+          state.activeTab = "schedule";
+          persist(false);
+          if (latestFcmToken) registerTokenOnBackend(latestFcmToken);
+          pullCloudState(true);
+          render();
+        } else {
+          showToast("Невірний логін або пароль гравця");
+        }
+      }
+    }
+
+    function logout() {
+      stopVolleyGameLoop();
+      state.session = null;
+      persist(false);
+      render();
+    }
+
+    // =========================================================================
+    // КАБІНЕТ ГРАВЦЯ
+    // =========================================================================
+
+    function renderCabinetTab() {
+      const me = getCurrentPlayer();
+      if (!me) return "";
+      const lastPush = state.pushLog[0];
+
+      let yesCount = 0;
+      state.events.forEach((ev) => {
+        if (ev.votes && ev.votes[me.id]?.status === "yes") yesCount++;
+      });
+
+      return `
+        <div class="card" style="display:flex;align-items:center;gap:14px;">
+          <div style="width:68px;height:68px;border-radius:16px;background:#1c1c24;border:2px solid #ef4444;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;flex-shrink:0;">
+            ${me.photo ? `<img src="${me.photo}" style="width:100%;height:100%;object-fit:cover;" />` : `#${me.number}`}
+          </div>
+          <div style="flex:1;min-width:0;">
+            <span class="badge-red">#${me.number} • ${esc(me.role)}</span>
+            <h2 style="margin:4px 0 2px;font-size:17px;font-weight:900;">${esc(me.name)}</h2>
+            <div style="font-size:11px;color:var(--text-muted);">Зріст: ${me.height} см • Підтверджено подій: ${yesCount}</div>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:12px;font-weight:800;">📸 Оновити фото профілю</div>
+          <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" style="font-size:12px;color:var(--text-muted);" />
+        </div>
+
+        ${
+          lastPush
+            ? `<div class="card" style="border-color:rgba(239,68,68,0.45);">
+                <div style="font-size:10px;font-weight:800;color:#f87171;text-transform:uppercase;">🔔 Останнє сповіщення клубу</div>
+                <div style="font-size:13px;font-weight:800;margin-top:4px;">${esc(lastPush.title)}</div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(lastPush.body)}</div>
+              </div>`
+            : ""
+        }
+      `;
+    }
+
+    function handlePhotoUpload(e) {
+      const file = e.target.files?.[0];
+      const me = getCurrentPlayer();
+      if (!file || !me) return;
+
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement("canvas");
+          const maxSide = 220;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          me.photo = canvas.toDataURL("image/jpeg", 0.78);
+          persist(true);
+          render();
+          showToast("Фото профілю збережено!");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // ТРЕНУВАННЯ ТА МАТЧІ + ГОЛОСУВАННЯ ПРО ПРИСУТНІСТЬ (ДОДАВАННЯ ТІЛЬКИ АДМІН)
+    // =========================================================================
+
+    function renderEventFormCard(prefix) {
+      if (!isAdminSession()) return "";
+      const todayStr = getTodayFormatted();
+      return `
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;border-color:rgba(239,68,68,0.45);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:14px;font-weight:900;">➕ Нове тренування або матч</div>
+            <span class="badge-red">Всього подій: ${state.events.length}</span>
+          </div>
+          <select id="${prefix}-type" class="input-field" onchange="onEventTypeChange('${prefix}')">
+            <option value="training">🏐 Тренування</option>
+            <option value="match">🏆 Офіційний матч</option>
+          </select>
+          <input id="${prefix}-title" class="input-field" value="Тренування ВК Млин" placeholder="Назва події" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <input id="${prefix}-date" class="input-field" value="${todayStr}" placeholder="Дата (${todayStr})" />
+            <input id="${prefix}-time" class="input-field" value="19:30" placeholder="Час (19:30)" />
+          </div>
+          <input id="${prefix}-loc" class="input-field" value="Чернівці" placeholder="Зал / Локація" />
+          <input id="${prefix}-note" class="input-field" placeholder="Примітка або суперник (необов'язково)" />
+          <button type="button" onclick="createEventFromForm('${prefix}')" class="btn-primary">💾 Зберегти подію</button>
+        </div>
+      `;
+    }
+
+    function onEventTypeChange(prefix) {
+      if (!isAdminSession()) return;
+      const typeEl = document.getElementById(`${prefix}-type`);
+      const titleEl = document.getElementById(`${prefix}-title`);
+      if (!typeEl || !titleEl) return;
+      if (typeEl.value === "match" && titleEl.value === "Тренування ВК Млин") {
+        titleEl.value = "Матч ВК Млин";
+      } else if (typeEl.value === "training" && titleEl.value === "Матч ВК Млин") {
+        titleEl.value = "Тренування ВК Млин";
+      }
+    }
+
+    function toggleVoteDetails(eventId) {
+      state.expandedVoteEvents[eventId] = !state.expandedVoteEvents[eventId];
+      render();
+    }
+
+    function getPlayerLabelById(pid) {
+      const p = state.players.find((x) => x.id === pid);
+      if (!p) return "Гравець";
+      const parts = (p.name || "").trim().split(/\s+/);
+      const shortName = parts.length > 1 ? `${parts[1]} ${parts[0][0]}.` : p.name;
+      return `#${p.number} ${shortName}`;
+    }
+
+    function renderScheduleTab() {
+      const me = getCurrentPlayer();
+      const isAdm = isAdminSession();
+
+      const headerBar = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div style="font-size:15px;font-weight:900;">📅 Тренування та матчі (${state.events.length})</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" onclick="pullCloudState(false)" class="btn-ghost" style="padding:8px 10px;" title="Оновити голоси команди">
+              ↻
+            </button>
+            ${
+              isAdm
+                ? `<button type="button" onclick="state.showQuickEventForm=!state.showQuickEventForm;render();" class="btn-primary" style="padding:8px 12px;">
+                    ${state.showQuickEventForm ? "✕ Закрити" : "➕ Додати"}
+                  </button>`
+                : ""
+            }
+          </div>
+        </div>
+        ${isAdm && state.showQuickEventForm ? renderEventFormCard("quick-ev") : ""}
+      `;
+
+      if (!Array.isArray(state.events) || state.events.length === 0) {
+        return `
+          ${headerBar}
+          <div class="card" style="text-align:center;padding:28px 16px;">
+            <div style="font-size:34px;">🏐</div>
+            <div style="font-size:15px;font-weight:900;margin-top:8px;">Поки немає запланованих тренувань чи матчів</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
+              ${isAdm ? "Натисніть «➕ Додати» вгорі, щоб створити подію та відкрити голосування." : "Очікуйте, поки адміністратор додасть найближче тренування чи матч."}
+            </div>
+          </div>
+        `;
+      }
+
+      const listHtml = state.events
+        .map((ev) => {
+          const votes = ev.votes || {};
+          const yesIds = Object.keys(votes).filter((id) => votes[id]?.status === "yes");
+          const maybeIds = Object.keys(votes).filter((id) => votes[id]?.status === "maybe");
+          const noIds = Object.keys(votes).filter((id) => votes[id]?.status === "no");
+          const votedSet = new Set([...yesIds, ...maybeIds, ...noIds]);
+          const pendingPlayers = state.players.filter((p) => !votedSet.has(p.id));
+          const myVote = me ? votes[me.id]?.status : null;
+
+          const isExpanded =
+            state.expandedVoteEvents[ev.id] !== undefined ? state.expandedVoteEvents[ev.id] : isAdm;
+
+          const renderPills = (ids, cls) =>
+            ids.length > 0
+              ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">${ids
+                  .map((id) => `<span class="${cls}">${esc(getPlayerLabelById(id))}</span>`)
+                  .join("")}</div>`
+              : `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">Нікого</div>`;
+
+          const voteSummaryBlock = `
+            <div style="background:#0b0b0e;border:1px solid var(--border);border-radius:12px;padding:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;" onclick="toggleVoteDetails('${ev.id}')">
+                <div style="font-size:11px;font-weight:800;color:#34d399;">
+                  ✓ Будуть: ${yesIds.length} • ? 50/50: ${maybeIds.length} • ✕ Ні: ${noIds.length}
+                </div>
+                <span style="font-size:10px;font-weight:800;color:#fca5a5;">
+                  ${isExpanded ? "▲ Сховати" : "▼ Склад"}
+                </span>
+              </div>
+
+              ${
+                isExpanded
+                  ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);display:flex;flex-direction:column;gap:8px;">
+                      <div>
+                        <div style="font-size:10px;font-weight:800;color:#34d399;">✓ Будуть (${yesIds.length}):</div>
+                        ${renderPills(yesIds, "vote-pill-yes")}
+                      </div>
+                      <div>
+                        <div style="font-size:10px;font-weight:800;color:#fbbf24;">? 50/50 (${maybeIds.length}):</div>
+                        ${renderPills(maybeIds, "vote-pill-maybe")}
+                      </div>
+                      <div>
+                        <div style="font-size:10px;font-weight:800;color:#f87171;">✕ Не будуть (${noIds.length}):</div>
+                        ${renderPills(noIds, "vote-pill-no")}
+                      </div>
+                      <div>
+                        <div style="font-size:10px;font-weight:800;color:#a1a1aa;">⏳ Ще не відповіли (${pendingPlayers.length}):</div>
+                        ${
+                          pendingPlayers.length > 0
+                            ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">${pendingPlayers
+                                .map((p) => `<span class="vote-pill-pending">${esc(getPlayerLabelById(p.id))}</span>`)
+                                .join("")}</div>`
+                            : `<div style="font-size:10px;color:#34d399;margin-top:2px;">Усі гравці проголосували!</div>`
+                        }
+                      </div>
+                    </div>`
+                  : ""
+              }
+            </div>
+          `;
+
+          return `
+            <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div>
+                  <span class="badge-red">${ev.type === "match" ? "🏆 Офіційний матч" : "🏐 Тренування"}</span>
+                  <h3 style="margin:6px 0 2px;font-size:16px;font-weight:900;">${esc(ev.title)}</h3>
+                  <div style="font-size:12px;color:var(--text-muted);">📆 ${esc(ev.date)} о ${esc(ev.time)} • 📍 ${esc(ev.location)}</div>
+                </div>
+                ${isAdm ? `<button type="button" onclick="deleteEvent('${ev.id}')" class="btn-ghost" style="padding:6px 8px;color:#f87171;">🗑</button>` : ""}
+              </div>
+
+              ${ev.note ? `<div style="font-size:12px;background:#0b0b0e;padding:8px 10px;border-radius:10px;color:#d4d4d8;">${esc(ev.note)}</div>` : ""}
+
+              ${voteSummaryBlock}
+
+              ${
+                me
+                  ? `<div style="display:flex;flex-direction:column;gap:6px;">
+                      <div style="font-size:11px;font-weight:800;color:#e4e4e7;">Ваша присутність:</div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+                        <button type="button" onclick="voteEvent('${ev.id}','yes')" class="${myVote === "yes" ? "btn-primary" : "btn-ghost"}">✓ Буду</button>
+                        <button type="button" onclick="voteEvent('${ev.id}','maybe')" class="${myVote === "maybe" ? "btn-primary" : "btn-ghost"}">? 50/50</button>
+                        <button type="button" onclick="voteEvent('${ev.id}','no')" class="${myVote === "no" ? "btn-primary" : "btn-ghost"}">✕ Не буду</button>
+                      </div>
+                    </div>`
+                  : ""
+              }
+
+              ${
+                isAdm
+                  ? `<button type="button" onclick="sendPushForEvent('${ev.id}')" class="btn-primary" style="width:100%;">🔔 Нагадати гравцям про голосування</button>`
+                  : ""
+              }
+            </div>
+          `;
+        })
+        .join("");
+
+      return `${headerBar}${listHtml}`;
+    }
+
+    function voteEvent(eventId, status) {
+      const me = getCurrentPlayer();
+      const ev = state.events.find((e) => e.id === eventId);
+      if (!me || !ev) return;
+      if (!ev.votes) ev.votes = {};
+      ev.votes[me.id] = { status, updatedAt: Date.now() };
+      persist(true);
+      render();
+      const label = status === "yes" ? "✓ Буду" : status === "maybe" ? "? 50/50" : "✕ Не буду";
+      showToast(`Ваш голос «${label}» збережено!`);
+    }
+
+    function deleteEvent(eventId) {
+      if (!isAdminSession()) {
+        showToast("Видаляти події може тільки адміністратор");
+        return;
+      }
+      state.events = state.events.filter((e) => e.id !== eventId);
+      persist(true);
+      render();
+      showToast("Подію видалено");
+    }
+
+    async function sendPushForEvent(eventId) {
+      if (!isAdminSession()) {
+        showToast("Нагадування може надсилати тільки адміністратор");
+        return;
+      }
+      const ev = state.events.find((e) => e.id === eventId);
+      if (!ev) return;
+
+      const title = `ВК «Млин»: ${ev.title}`;
+      const body = `${ev.date} о ${ev.time} (${ev.location}). Проголосуйте про присутність у додатку!`;
+
+      state.pushLog.unshift({ id: String(Date.now()), title, body, createdAt: new Date().toLocaleString("uk-UA") });
+      persist(true);
+
+      if (window.AndroidPush && window.AndroidPush.sendNotification) {
+        window.AndroidPush.sendNotification(title, body);
+      }
+
+      const base = getCleanBackendUrl();
+      if (base && base.startsWith("http")) {
+        try {
+          const res = await fetch(base + "/push/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title, body, eventId: ev.id })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            showToast("Нагадування надіслано команді!");
+            return;
+          }
+        } catch (e) {}
+      }
+      showToast("Сповіщення збережено.");
+    }
+
+    // =========================================================================
+    // ОСНОВНИЙ СКЛАД КОМАНДИ
+    // =========================================================================
+
+    function renderRosterTab() {
+      const roles = ["Всі", "Зв'язуючий", "Догравальник", "Центральний", "Діагональний", "Ліберо"];
+      const filtered =
+        state.rosterFilter === "Всі"
+          ? state.players
+          : state.players.filter((p) => p.role === state.rosterFilter);
+
+      return `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <h2 style="margin:0;font-size:16px;font-weight:900;">Основний склад ВК «Млин»</h2>
+            <div style="font-size:11px;color:var(--text-muted);">Гравців у заявці: ${state.players.length}</div>
+          </div>
+          <span class="badge-red">Чернівці</span>
+        </div>
+
+        <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;">
+          ${roles
+            .map(
+              (r) =>
+                `<button type="button" onclick="state.rosterFilter='${r}';render();" class="${state.rosterFilter === r ? "btn-primary" : "btn-ghost"}" style="white-space:nowrap;">${r}</button>`
+            )
+            .join("")}
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${filtered
+            .map(
+              (p) => `
+              <div class="card" style="display:flex;align-items:center;gap:12px;">
+                <div style="width:46px;height:46px;border-radius:12px;background:#1c1c24;border:1px solid rgba(239,68,68,0.4);overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;">
+                  ${p.photo ? `<img src="${p.photo}" style="width:100%;height:100%;object-fit:cover;" />` : `#${p.number}`}
+                </div>
+                <div style="flex:1;">
+                  <div style="font-size:14px;font-weight:800;">${esc(p.name)}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">${esc(p.role)} • ${p.height} см</div>
+                </div>
+                <span class="badge-red">#${p.number}</span>
+              </div>
+            `
+            )
+            .join("")}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // ТАКТИЧНИЙ МАЙДАНЧИК (РОЗСТАНОВКА 6 ЗОН)
+    // =========================================================================
+
+    function renderTacticsTab() {
+      const zones = [
+        { key: "z4", label: "Зона 4" },
+        { key: "z3", label: "Зона 3" },
+        { key: "z2", label: "Зона 2" },
+        { key: "z5", label: "Зона 5" },
+        { key: "z6", label: "Зона 6" },
+        { key: "z1", label: "Зона 1" }
+      ];
+
+      const renderZoneBox = (zKey, zLabel) => {
+        const pid = state.lineup[zKey];
+        const p = state.players.find((x) => x.id === pid);
+        return `
+          <div class="court-zone" onclick="state.selectedZone='${zKey}';render();">
+            <div style="font-size:9px;color:#f87171;font-weight:800;">${zLabel}</div>
+            <div style="font-size:15px;font-weight:900;margin:2px 0;">${p ? `#${p.number}` : "—"}</div>
+            <div style="font-size:10px;color:#e4e4e7;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              ${p ? esc(p.name.split(" ")[1] || p.name) : "Обрати"}
+            </div>
+          </div>
+        `;
+      };
+
+      return `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <h2 style="margin:0;font-size:16px;font-weight:900;">Розстановка на майданчику</h2>
+            <div style="font-size:11px;color:var(--text-muted);">Натисніть на зону, щоб обрати гравця</div>
+          </div>
+          <button type="button" onclick="rotateLineup()" class="btn-primary">↻ Перехід</button>
+        </div>
+
+        <div class="court-grid">
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0.14;pointer-events:none;">
+            ${renderClubCrestSvg(120, false)}
+          </div>
+          <div class="court-net">▲ СІТКА • ПЕРЕДНЯ ЛІНІЯ ▲</div>
+          ${zones.map((z) => renderZoneBox(z.key, z.label)).join("")}
+        </div>
+
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="state.selectedZone='libero';render();">
+          <span style="font-size:12px;font-weight:800;">🛡 Ліберо команди</span>
+          <span class="badge-red">
+            ${(() => {
+              const lib = state.players.find((x) => x.id === state.lineup.libero);
+              return lib ? `#${lib.number} ${esc(lib.name)}` : "Не обрано";
+            })()}
+          </span>
+        </div>
+
+        ${
+          state.selectedZone
+            ? `<div class="card" style="border-color:#ef4444;">
+                <div style="font-size:12px;font-weight:800;margin-bottom:8px;">Оберіть гравця для позиції (${state.selectedZone.toUpperCase()}):</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  ${state.players
+                    .map(
+                      (p) =>
+                        `<button type="button" onclick="assignZonePlayer('${state.selectedZone}','${p.id}')" class="btn-ghost">#${p.number} ${esc(p.name.split(" ")[1] || p.name)}</button>`
+                    )
+                    .join("")}
+                </div>
+              </div>`
+            : ""
+        }
+      `;
+    }
+
+    function assignZonePlayer(zone, playerId) {
+      state.lineup[zone] = playerId;
+      state.selectedZone = null;
+      persist(true);
+      render();
+    }
+
+    function rotateLineup() {
+      const { z1, z2, z3, z4, z5, z6 } = state.lineup;
+      state.lineup.z1 = z2;
+      state.lineup.z2 = z3;
+      state.lineup.z3 = z4;
+      state.lineup.z4 = z5;
+      state.lineup.z5 = z6;
+      state.lineup.z6 = z1;
+      persist(true);
+      render();
+      showToast("Виконано перехід гравців!");
+    }
+
+    // =========================================================================
+    // АДМІН-ПАНЕЛЬ (УПРАВЛІННЯ ПОДІЯМИ ТА СКЛАДОМ — ТІЛЬКИ ДЛЯ АДМІНА)
+    // =========================================================================
+
+    function renderAdminTab() {
+      if (!isAdminSession()) return "";
+      const initialAutoPass = generateRandomPass();
+
+      return `
+        ${renderEventFormCard("adm-ev")}
+
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:14px;font-weight:900;">👤 Додати гравця в основний склад</div>
+          <div style="font-size:11px;color:var(--text-muted);">Введіть ім'я та прізвище — логін і пароль згенеруються автоматично:</div>
+
+          <input
+            id="new-p-name"
+            class="input-field"
+            placeholder="Ім'я та прізвище (напр. Петро Іваненко)"
+            oninput="autoFillPlayerCredentials()"
+          />
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <input id="new-p-num" type="number" class="input-field" placeholder="Ігровий № (напр. 8)" />
+            <input id="new-p-height" type="number" class="input-field" placeholder="Зріст см (напр. 190)" />
+          </div>
+
+          <select id="new-p-role" class="input-field">
+            <option value="Догравальник">Догравальник</option>
+            <option value="Зв'язуючий">Зв'язуючий</option>
+            <option value="Центральний">Центральний</option>
+            <option value="Діагональний">Діагональний</option>
+            <option value="Ліберо">Ліберо</option>
+          </select>
+
+          <div style="background:#0b0b0e;border:1px solid rgba(239,68,68,0.35);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:10px;font-weight:800;color:#f87171;text-transform:uppercase;">🔑 Дані для входу гравця</span>
+              <button type="button" onclick="regenerateNewPlayerCredentials()" class="btn-ghost" style="padding:4px 8px;font-size:10px;">🎲 Згенерувати</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <div>
+                <div style="font-size:9px;color:var(--text-muted);margin-bottom:2px;">Логін</div>
+                <input id="new-p-login" class="input-field" placeholder="ivanenko" />
+              </div>
+              <div>
+                <div style="font-size:9px;color:var(--text-muted);margin-bottom:2px;">Пароль</div>
+                <input id="new-p-pass" class="input-field" value="${initialAutoPass}" placeholder="Пароль" />
+              </div>
+            </div>
+          </div>
+
+          <button type="button" onclick="addNewPlayer()" class="btn-primary">➕ Додати гравця і зберегти доступи</button>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:14px;font-weight:900;">🔑 Основний склад та логіни (${state.players.length})</div>
+            <button type="button" onclick="regenerateAllPasswords()" class="btn-ghost" style="padding:5px 8px;font-size:10px;">🎲 Нові паролі всім</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${state.players
+              .map(
+                (p) => `
+                <div style="background:#0b0b0e;border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <div>
+                      <span style="font-weight:900;color:#f87171;">#${p.number}</span>
+                      <span style="font-weight:800;font-size:13px;">${esc(p.name)}</span>
+                      <span style="font-size:10px;color:var(--text-muted);">(${esc(p.role)})</span>
+                    </div>
+                    <button type="button" onclick="deletePlayer('${p.id}')" class="btn-ghost" style="padding:4px 8px;color:#f87171;font-size:11px;">🗑</button>
+                  </div>
+
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#121216;padding:6px 8px;border-radius:8px;">
+                    <div style="font-size:11px;font-family:monospace;">
+                      Логін: <b style="color:#fff;">${esc(p.login)}</b> • Пароль: <b style="color:#34d399;">${esc(p.pass)}</b>
+                    </div>
+                    <div style="display:flex;gap:4px;">
+                      <button type="button" onclick="copyPlayerAccess('${p.id}')" class="btn-ghost" style="padding:4px 7px;font-size:10px;">📋 Копіювати</button>
+                      <button type="button" onclick="resetSinglePlayerPass('${p.id}')" class="btn-ghost" style="padding:4px 7px;font-size:10px;">🔄</button>
+                    </div>
+                  </div>
+                </div>
+              `
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:14px;font-weight:900;">🌐 Сервер синхронізації (необов'язково)</div>
+          <div style="font-size:11px;color:var(--text-muted);">Якщо використовуєте сервер для обміну голосами між телефонами гравців, вкажіть його URL:</div>
+          <input id="backend-url-input" class="input-field" value="${esc(state.backendUrl)}" placeholder="https://vk-mlyn-server.up.railway.app" />
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="saveBackendUrl()" class="btn-primary" style="flex:1;">💾 Зберегти сервер</button>
+            <button type="button" onclick="pullCloudState(false)" class="btn-ghost">↻ Синхронізувати</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function autoFillPlayerCredentials() {
+      if (!isAdminSession()) return;
+      const nameVal = document.getElementById("new-p-name")?.value || "";
+      const loginInput = document.getElementById("new-p-login");
+      const passInput = document.getElementById("new-p-pass");
+      if (loginInput) {
+        loginInput.value = transliterateToLogin(nameVal);
+      }
+      if (passInput && !passInput.value.trim()) {
+        passInput.value = generateRandomPass();
+      }
+    }
+
+    function regenerateNewPlayerCredentials() {
+      if (!isAdminSession()) return;
+      const nameVal = document.getElementById("new-p-name")?.value || "";
+      const loginInput = document.getElementById("new-p-login");
+      const passInput = document.getElementById("new-p-pass");
+      if (loginInput && nameVal.trim()) {
+        loginInput.value = transliterateToLogin(nameVal);
+      }
+      if (passInput) {
+        passInput.value = generateRandomPass();
+      }
+      showToast("Згенеровано новий пароль!");
+    }
+
+    function addNewPlayer() {
+      if (!isAdminSession()) {
+        showToast("Додавати гравців може тільки адміністратор");
+        return;
+      }
+      const name = (document.getElementById("new-p-name")?.value || "").trim();
+      const number = Number(document.getElementById("new-p-num")?.value) || state.players.length + 1;
+      const height = Number(document.getElementById("new-p-height")?.value) || 188;
+      const role = document.getElementById("new-p-role")?.value || "Догравальник";
+      let login = (document.getElementById("new-p-login")?.value || "").trim().toLowerCase();
+      let pass = (document.getElementById("new-p-pass")?.value || "").trim();
+
+      if (!name) {
+        showToast("Вкажіть ім'я та прізвище гравця");
+        return;
+      }
+
+      if (!login) login = transliterateToLogin(name);
+      if (!pass) pass = generateRandomPass();
+
+      if (state.players.some((p) => p.login.toLowerCase() === login)) {
+        login = transliterateToLogin(name + " " + number);
+      }
+
+      state.players.push({
+        id: "p_" + Date.now(),
+        number,
+        name,
+        role,
+        height,
+        login,
+        pass,
+        photo: ""
+      });
+      persist(true);
+      render();
+      showToast(`Додано: ${name} (Логін: ${login}, Пароль: ${pass})`);
+    }
+
+    function deletePlayer(playerId) {
+      if (!isAdminSession()) {
+        showToast("Видаляти гравців може тільки адміністратор");
+        return;
+      }
+      const p = state.players.find((x) => x.id === playerId);
+      if (!p) return;
+      state.players = state.players.filter((x) => x.id !== playerId);
+      Object.keys(state.lineup).forEach((z) => {
+        if (state.lineup[z] === playerId) state.lineup[z] = "";
+      });
+      persist(true);
+      render();
+      showToast(`Гравця ${p.name} видалено`);
+    }
+
+    function resetSinglePlayerPass(playerId) {
+      if (!isAdminSession()) return;
+      const p = state.players.find((x) => x.id === playerId);
+      if (!p) return;
+      p.pass = generateRandomPass();
+      persist(true);
+      render();
+      showToast(`Новий пароль для ${p.name}: ${p.pass}`);
+    }
+
+    function regenerateAllPasswords() {
+      if (!isAdminSession()) return;
+      state.players.forEach((p) => {
+        if (!p.login) p.login = transliterateToLogin(p.name);
+        p.pass = generateRandomPass();
+      });
+      persist(true);
+      render();
+      showToast("Згенеровано нові паролі для всіх гравців!");
+    }
+
+    function copyPlayerAccess(playerId) {
+      if (!isAdminSession()) return;
+      const p = state.players.find((x) => x.id === playerId);
+      if (!p) return;
+      const text = `ВК «МЛИН» Чернівці\nГравець: ${p.name} (#${p.number})\nЛогін: ${p.login}\nПароль: ${p.pass}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      showToast(`Скопійовано: ${p.login} / ${p.pass}`);
+    }
+
+    function saveBackendUrl() {
+      if (!isAdminSession()) return;
+      state.backendUrl = (document.getElementById("backend-url-input")?.value || "").trim();
+      persist(false);
+      if (window.AndroidPush && window.AndroidPush.setBackendUrl) {
+        window.AndroidPush.setBackendUrl(state.backendUrl);
+      }
+      if (latestFcmToken) registerTokenOnBackend(latestFcmToken);
+      pullCloudState(false);
+      showToast("Адресу сервера збережено!");
+    }
+
+    function createEventFromForm(prefix) {
+      if (!isAdminSession()) {
+        showToast("Додавати події може тільки адміністратор");
+        return;
+      }
+
+      const type = document.getElementById(`${prefix}-type`)?.value || "training";
+      const title =
+        (document.getElementById(`${prefix}-title`)?.value || "").trim() ||
+        (type === "match" ? "Матч ВК Млин" : "Тренування ВК Млин");
+      const date = (document.getElementById(`${prefix}-date`)?.value || "").trim() || getTodayFormatted();
+      const time = (document.getElementById(`${prefix}-time`)?.value || "").trim() || "19:30";
+      const location = (document.getElementById(`${prefix}-loc`)?.value || "").trim() || "Чернівці";
+      const note = (document.getElementById(`${prefix}-note`)?.value || "").trim();
+
+      if (!Array.isArray(state.events)) {
+        state.events = [];
+      }
+
+      const newEv = {
+        id: "ev_" + Date.now(),
+        type,
+        title,
+        date,
+        time,
+        location,
+        note,
+        votes: {}
+      };
+
+      state.events.unshift(newEv);
+      state.showQuickEventForm = false;
+      state.activeTab = "schedule";
+      persist(true);
+      render();
+      showToast(`Додано: «${title}»`);
+    }
+
+    // =========================================================================
+    // МІНІ-ІГРИ ВК «МЛИН» (ПРИЙОМ ТА АТАКА ПО ЗОНАХ)
+    // =========================================================================
+
+    function switchGameMode(mode) {
+      stopVolleyGameLoop();
+      state.gameMode = mode;
+      render();
+    }
+
+    function renderGameTab() {
+      const me = getCurrentPlayer();
+      const myKey = me ? me.id : isAdminSession() ? "admin" : "guest";
+      const mode = state.gameMode || "juggle";
+      const scoresMap = state.gameScores[mode] || {};
+      const myBest = Number(scoresMap[myKey]) || 0;
+
+      const leaderboard = [];
+      state.players.forEach((p) => {
+        const sc = Number(scoresMap[p.id]) || 0;
+        if (sc > 0) leaderboard.push({ id: p.id, name: `#${p.number} ${p.name}`, score: sc });
+      });
+      const adminSc = Number(scoresMap["admin"]) || 0;
+      if (adminSc > 0) leaderboard.push({ id: "admin", name: `🛡 ${state.adminCreds.name}`, score: adminSc });
+      leaderboard.sort((a, b) => b.score - a.score);
+
+      const isSpike = mode === "spike";
+
+      return `
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <h2 style="margin:0;font-size:17px;font-weight:900;">${isSpike ? "⚡ Атака по зонах" : "🏐 Прийом ВК «Млин»"}</h2>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+                ${isSpike ? "Обери зону атаки (1, 6, 5) та обійди подвійний блок!" : "Набивай м'яч дотиком • Золотий м'яч дає +3 очки!"}
+              </div>
+            </div>
+            <div style="text-align:right;background:#0b0b0e;border:1px solid rgba(239,68,68,0.35);padding:6px 10px;border-radius:12px;">
+              <div style="font-size:9px;color:var(--text-muted);text-transform:uppercase;font-weight:800;">Рекорд</div>
+              <div id="game-my-best" style="font-size:16px;font-weight:900;color:#f87171;">${myBest}</div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#09090b;padding:4px;border-radius:12px;">
+            <button type="button" onclick="switchGameMode('juggle')" class="${!isSpike ? "btn-primary" : "btn-ghost"}" style="border:none;">
+              🏐 Варіант 1: Прийом
+            </button>
+            <button type="button" onclick="switchGameMode('spike')" class="${isSpike ? "btn-primary" : "btn-ghost"}" style="border:none;">
+              ⚡ Варіант 2: Атака
+            </button>
+          </div>
+        </div>
+
+        <div class="game-arena-wrap">
+          <div style="position:absolute;top:10px;left:10px;right:10px;z-index:5;display:flex;justify-content:space-between;align-items:center;pointer-events:none;">
+            <div class="game-hud-pill">Очки: <span id="game-live-score" style="color:#fff;">0</span></div>
+            <div id="game-combo-pill" class="game-hud-pill" style="color:#fbbf24;display:none;">🔥 Серія x2</div>
+          </div>
+
+          <canvas id="volley-game-canvas"></canvas>
+
+          <div id="game-overlay" style="position:absolute;inset:0;z-index:6;background:rgba(7,7,9,0.84);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;">
+            <div id="game-overlay-emoji" style="font-size:42px;margin-bottom:6px;">${isSpike ? "⚡" : "🏐"}</div>
+            <div id="game-overlay-title" style="font-size:18px;font-weight:900;color:#fff;">
+              ${isSpike ? "Напад із 4-ї зони" : "Тренування прийому"}
+            </div>
+            <div id="game-overlay-sub" style="font-size:12px;color:var(--text-muted);margin-top:4px;max-width:250px;">
+              ${
+                isSpike
+                  ? "Натискай на вільну зону (Ліво / Центр / Право) на стороні суперника, коли блокуючі змістяться!"
+                  : "Торкайся м'яча, щоб не дати йому впасти на паркет. Влучай по центру для комбо!"
+              }
+            </div>
+            <button type="button" onclick="startSelectedVolleyGame()" class="btn-primary" style="margin-top:14px;padding:11px 22px;font-size:13px;">
+              ▶ Почати гру
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:13px;font-weight:800;color:#fff;">🏆 Топ (${isSpike ? "Атака" : "Прийом"}) ВК «Млин»</span>
+            <span style="font-size:10px;color:var(--text-muted);">Рейтинг команди</span>
+          </div>
+          ${
+            leaderboard.length === 0
+              ? `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:12px;">Ще ніхто не встановив рекорд у цьому режимі. Будь першим!</div>`
+              : `<div style="display:flex;flex-direction:column;gap:6px;">
+                  ${leaderboard
+                    .slice(0, 8)
+                    .map(
+                      (row, idx) => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:${row.id === myKey ? "rgba(220,38,38,0.16)" : "#0b0b0e"};border:1px solid ${row.id === myKey ? "rgba(239,68,68,0.4)" : "var(--border)"};">
+                          <div style="display:flex;align-items:center;gap:8px;">
+                            <span style="font-weight:900;font-size:12px;color:${idx === 0 ? "#fbbf24" : "#a1a1aa"};">${idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx + 1 + "."}</span>
+                            <span style="font-size:12px;font-weight:700;color:#fff;">${esc(row.name)}</span>
+                          </div>
+                          <span style="font-size:13px;font-weight:900;color:#f87171;">${row.score}</span>
+                        </div>
+                      `
+                    )
+                    .join("")}
+                </div>`
+          }
+        </div>
+      `;
+    }
+
+    let volleyGameLoopId = null;
+    let volleyGameState = null;
+
+    function stopVolleyGameLoop() {
+      if (volleyGameLoopId) {
+        cancelAnimationFrame(volleyGameLoopId);
+        volleyGameLoopId = null;
+      }
+    }
+
+    function saveModeRecord(mode, finalScore) {
+      const me = getCurrentPlayer();
+      const myKey = me ? me.id : isAdminSession() ? "admin" : "guest";
+      if (!state.gameScores[mode]) state.gameScores[mode] = {};
+      const prevBest = Number(state.gameScores[mode][myKey]) || 0;
+      const isNewRecord = finalScore > prevBest;
+      if (isNewRecord) {
+        state.gameScores[mode][myKey] = finalScore;
+        persist(true);
+      }
+      const bestEl = document.getElementById("game-my-best");
+      if (bestEl && isNewRecord) bestEl.textContent = String(finalScore);
+      return { prevBest, isNewRecord };
+    }
+
+    function startSelectedVolleyGame() {
+      if (state.gameMode === "spike") {
+        startSpikeVolleyGame();
+      } else {
+        startJuggleVolleyGame();
+      }
+    }
+
+    function startJuggleVolleyGame() {
+      const canvas = document.getElementById("volley-game-canvas");
+      const overlay = document.getElementById("game-overlay");
+      if (!canvas || !overlay) return;
+
+      stopVolleyGameLoop();
+      overlay.style.display = "none";
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+
+      volleyGameState = {
+        running: true,
+        score: 0,
+        combo: 0,
+        ball: {
+          x: W / 2,
+          y: H * 0.35,
+          vx: (Math.random() - 0.5) * 3.2,
+          vy: -4.5,
+          r: 28,
+          angle: 0,
+          vAngle: 0.04,
+          isGolden: false
+        },
+        particles: [],
+        floatingTexts: []
+      };
+
+      const scoreEl = document.getElementById("game-live-score");
+      const comboEl = document.getElementById("game-combo-pill");
+      if (scoreEl) scoreEl.textContent = "0";
+      if (comboEl) comboEl.style.display = "none";
+
+      function spawnHitParticles(x, y, color) {
+        for (let i = 0; i < 12; i++) {
+          const a = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+          const sp = 2 + Math.random() * 3.5;
+          volleyGameState.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color });
+        }
+      }
+
+      canvas.onpointerdown = (e) => {
+        e.preventDefault();
+        if (!volleyGameState || !volleyGameState.running) return;
+        const bounds = canvas.getBoundingClientRect();
+        const tx = e.clientX - bounds.left;
+        const ty = e.clientY - bounds.top;
+        const b = volleyGameState.ball;
+        const dx = b.x - tx;
+        const dy = b.y - ty;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= b.r + 26) {
+          const isPerfect = dist <= b.r * 0.65;
+          volleyGameState.combo = isPerfect ? volleyGameState.combo + 1 : 1;
+
+          const gain = (b.isGolden ? 3 : 1) + (volleyGameState.combo >= 4 ? 1 : 0);
+          volleyGameState.score += gain;
+
+          const speedBoost = Math.min(2.5, volleyGameState.score * 0.04);
+          b.vy = -(7.6 + speedBoost);
+          b.vx = Math.max(-6.5, Math.min(6.5, (dx / (b.r + 20)) * 5.2 + (Math.random() - 0.5) * 1.4));
+          b.vAngle = b.vx * 0.035;
+
+          spawnHitParticles(tx, ty, b.isGolden ? "#fbbf24" : "#ef4444");
+          volleyGameState.floatingTexts.push({
+            x: b.x,
+            y: b.y - b.r,
+            text: b.isGolden ? `+${gain} ЗОЛОТИЙ!` : isPerfect && volleyGameState.combo > 1 ? `+${gain} ІДЕАЛЬНО!` : `+${gain}`,
+            color: b.isGolden ? "#fbbf24" : "#34d399",
+            life: 1
+          });
+
+          b.isGolden = volleyGameState.score > 0 && volleyGameState.score % 5 === 0;
+
+          if (scoreEl) scoreEl.textContent = String(volleyGameState.score);
+          if (comboEl) {
+            if (volleyGameState.combo >= 2) {
+              comboEl.style.display = "block";
+              comboEl.textContent = `🔥 Серія x${volleyGameState.combo}`;
+            } else {
+              comboEl.style.display = "none";
+            }
+          }
+        }
+      };
+
+      function finishGame() {
+        volleyGameState.running = false;
+        stopVolleyGameLoop();
+
+        const finalScore = volleyGameState.score;
+        const { prevBest, isNewRecord } = saveModeRecord("juggle", finalScore);
+
+        const ov = document.getElementById("game-overlay");
+        const ovTitle = document.getElementById("game-overlay-title");
+        const ovSub = document.getElementById("game-overlay-sub");
+        const ovEmoji = document.getElementById("game-overlay-emoji");
+
+        if (ov && ovTitle && ovSub && ovEmoji) {
+          ovEmoji.textContent = isNewRecord ? "🏆" : "🏐";
+          ovTitle.textContent = isNewRecord ? `Новий рекорд: ${finalScore}!` : `М'яч торкнувся паркету (${finalScore})`;
+          ovSub.textContent = isNewRecord
+            ? "Твій результат оновлено в рейтингу прийому ВК «Млин»!"
+            : `Твій найкращий результат: ${Math.max(prevBest, finalScore)}. Спробуй побити!`;
+          ov.style.display = "flex";
+        }
+      }
+
+      function step() {
+        if (!volleyGameState || !volleyGameState.running) return;
+        const b = volleyGameState.ball;
+
+        const gravity = 0.25 + Math.min(0.14, volleyGameState.score * 0.0025);
+        b.vy += gravity;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.angle += b.vAngle;
+
+        if (b.x - b.r < 6) {
+          b.x = 6 + b.r;
+          b.vx = Math.abs(b.vx) * 0.92;
+        } else if (b.x + b.r > W - 6) {
+          b.x = W - 6 - b.r;
+          b.vx = -Math.abs(b.vx) * 0.92;
+        }
+
+        if (b.y - b.r < 6) {
+          b.y = 6 + b.r;
+          b.vy = Math.abs(b.vy) * 0.7;
+        }
+
+        ctx.clearRect(0, 0, W, H);
+
+        ctx.fillStyle = "rgba(220, 38, 38, 0.14)";
+        ctx.fillRect(0, H - 14, W, 14);
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, H - 14);
+        ctx.lineTo(W, H - 14);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
+        ctx.font = "900 34px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ВК МЛИН", W / 2, H * 0.54);
+
+        const shadowScale = Math.max(0.25, Math.min(1, b.y / H));
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.45 * shadowScale})`;
+        ctx.beginPath();
+        ctx.ellipse(b.x, H - 10, b.r * shadowScale, 5 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.angle);
+
+        const grad = ctx.createRadialGradient(-8, -8, 4, 0, 0, b.r);
+        if (b.isGolden) {
+          grad.addColorStop(0, "#fef08a");
+          grad.addColorStop(0.55, "#f59e0b");
+          grad.addColorStop(1, "#b45309");
+        } else {
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.65, "#e4e4e7");
+          grad.addColorStop(1, "#71717a");
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = b.isGolden ? "#78350f" : "#18181b";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(-6, 0, b.r * 0.78, -0.8, 0.8);
+        ctx.stroke();
+
+        ctx.strokeStyle = b.isGolden ? "#ffffff" : "#dc2626";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(8, 2, b.r * 0.75, 2.2, 4.0);
+        ctx.stroke();
+
+        ctx.restore();
+
+        volleyGameState.particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.045;
+          if (p.life > 0) {
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        });
+        volleyGameState.particles = volleyGameState.particles.filter((p) => p.life > 0);
+
+        volleyGameState.floatingTexts.forEach((ft) => {
+          ft.y -= 1.2;
+          ft.life -= 0.03;
+          if (ft.life > 0) {
+            ctx.globalAlpha = ft.life;
+            ctx.fillStyle = ft.color;
+            ctx.font = "900 13px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.globalAlpha = 1;
+          }
+        });
+        volleyGameState.floatingTexts = volleyGameState.floatingTexts.filter((ft) => ft.life > 0);
+
+        if (b.y + b.r >= H - 14) {
+          finishGame();
+          return;
+        }
+
+        volleyGameLoopId = requestAnimationFrame(step);
+      }
+
+      volleyGameLoopId = requestAnimationFrame(step);
+    }
+
+    function startSpikeVolleyGame() {
+      const canvas = document.getElementById("volley-game-canvas");
+      const overlay = document.getElementById("game-overlay");
+      if (!canvas || !overlay) return;
+
+      stopVolleyGameLoop();
+      overlay.style.display = "none";
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+
+      const spikeState = {
+        running: true,
+        score: 0,
+        blockerX: W * 0.5,
+        blockerDir: 1,
+        blockerWidth: 96,
+        ballFlying: false,
+        ballX: W * 0.5,
+        ballY: H - 36,
+        targetX: W * 0.5,
+        targetY: 76,
+        progress: 0,
+        statusText: "",
+        statusTimer: 0
+      };
+
+      const scoreEl = document.getElementById("game-live-score");
+      const comboEl = document.getElementById("game-combo-pill");
+      if (scoreEl) scoreEl.textContent = "0";
+      if (comboEl) comboEl.style.display = "none";
+
+      canvas.onpointerdown = (e) => {
+        e.preventDefault();
+        if (!spikeState.running || spikeState.ballFlying) return;
+        const bounds = canvas.getBoundingClientRect();
+        const tx = e.clientX - bounds.left;
+        const zoneIndex = tx < W / 3 ? 0 : tx < (W * 2) / 3 ? 1 : 2;
+        const zoneCenters = [W * 0.18, W * 0.5, W * 0.82];
+
+        spikeState.ballFlying = true;
+        spikeState.ballX = W * 0.5;
+        spikeState.ballY = H - 36;
+        spikeState.targetX = zoneCenters[zoneIndex];
+        spikeState.targetY = 74;
+        spikeState.progress = 0;
+      };
+
+      function finishSpikeGame(reason) {
+        spikeState.running = false;
+        stopVolleyGameLoop();
+        const { prevBest, isNewRecord } = saveModeRecord("spike", spikeState.score);
+
+        const ov = document.getElementById("game-overlay");
+        const ovTitle = document.getElementById("game-overlay-title");
+        const ovSub = document.getElementById("game-overlay-sub");
+        const ovEmoji = document.getElementById("game-overlay-emoji");
+
+        if (ov && ovTitle && ovSub && ovEmoji) {
+          ovEmoji.textContent = isNewRecord ? "🏆" : "🛡";
+          ovTitle.textContent = isNewRecord ? `Новий рекорд атаки: ${spikeState.score}!` : `${reason} (${spikeState.score} оч.)`;
+          ovSub.textContent = isNewRecord
+            ? "Твій результат записано в рейтинг нападників ВК «Млин»!"
+            : `Найкращий результат: ${Math.max(prevBest, spikeState.score)}. Натисни в порожню зону!`;
+          ov.style.display = "flex";
+        }
+      }
+
+      function stepSpike() {
+        if (!spikeState.running) return;
+
+        const speed = 2.6 + Math.min(4.8, spikeState.score * 0.35);
+        spikeState.blockerX += spikeState.blockerDir * speed;
+        const halfB = spikeState.blockerWidth / 2;
+        if (spikeState.blockerX - halfB < 14) {
+          spikeState.blockerX = 14 + halfB;
+          spikeState.blockerDir = 1;
+        } else if (spikeState.blockerX + halfB > W - 14) {
+          spikeState.blockerX = W - 14 - halfB;
+          spikeState.blockerDir = -1;
+        }
+
+        ctx.clearRect(0, 0, W, H);
+
+        ctx.fillStyle = "rgba(239, 68, 68, 0.08)";
+        ctx.fillRect(14, 44, W - 28, 110);
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(14, 44, W - 28, 110);
+
+        const labels = ["Зона 5", "Зона 6", "Зона 1"];
+        for (let i = 0; i < 3; i++) {
+          const zx = (W / 3) * i;
+          if (i > 0) {
+            ctx.beginPath();
+            ctx.moveTo(zx, 44);
+            ctx.lineTo(zx, 154);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "rgba(255,255,255,0.22)";
+          ctx.font = "800 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(labels[i], zx + W / 6, 86);
+        }
+
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(10, 156);
+        ctx.lineTo(W - 10, 156);
+        ctx.stroke();
+
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.roundRect(spikeState.blockerX - halfB, 142, spikeState.blockerWidth, 24, 8);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("БЛОК", spikeState.blockerX, 157);
+
+        if (spikeState.ballFlying) {
+          spikeState.progress += 0.075;
+          const t = Math.min(1, spikeState.progress);
+          const curX = W * 0.5 + (spikeState.targetX - W * 0.5) * t;
+          const curY = (H - 36) + (spikeState.targetY - (H - 36)) * t;
+          const r = 24 - t * 8;
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(curX, curY, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (t >= 1) {
+            spikeState.ballFlying = false;
+            const hitBlock = Math.abs(spikeState.targetX - spikeState.blockerX) < halfB + 10;
+            if (hitBlock) {
+              finishSpikeGame("Блок закрив удар!");
+              return;
+            } else {
+              spikeState.score += 1;
+              if (scoreEl) scoreEl.textContent = String(spikeState.score);
+              spikeState.statusText = "💥 ЧИСТИЙ ГОЛ У МАЙДАНЧИК!";
+              spikeState.statusTimer = 35;
+            }
+          }
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(W * 0.5, H - 36, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#a1a1aa";
+          ctx.font = "700 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Натисни на вільну зону вгорі для удару!", W * 0.5, H - 72);
+        }
+
+        if (spikeState.statusTimer > 0) {
+          spikeState.statusTimer--;
+          ctx.fillStyle = "#34d399";
+          ctx.font = "900 13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(spikeState.statusText, W * 0.5, H * 0.62);
+        }
+
+        volleyGameLoopId = requestAnimationFrame(stepSpike);
+      }
+
+      volleyGameLoopId = requestAnimationFrame(stepSpike);
+    }
+
+    function switchTab(tabId) {
+      stopVolleyGameLoop();
+      state.activeTab = tabId;
+      if (tabId === "schedule") {
+        pullCloudState(true);
+      }
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      if (!app) return;
+
+      if (!state.session) {
+        app.innerHTML = renderLoginScreen();
+        return;
+      }
+
+      const isAdm = isAdminSession();
+      let mainHtml = "";
+      if (state.activeTab === "admin" && isAdm) mainHtml = renderAdminTab();
+      else if (state.activeTab === "cabinet" && !isAdm) mainHtml = renderCabinetTab();
+      else if (state.activeTab === "schedule") mainHtml = renderScheduleTab();
+      else if (state.activeTab === "roster") mainHtml = renderRosterTab();
+      else if (state.activeTab === "tactics") mainHtml = renderTacticsTab();
+      else if (state.activeTab === "game") mainHtml = renderGameTab();
+      else mainHtml = renderScheduleTab();
+
+      const tabs = isAdm
+        ? [
+            { id: "schedule", label: "Події", icon: "📅" },
+            { id: "roster", label: "Склад", icon: "👥" },
+            { id: "tactics", label: "Майданчик", icon: "🏐" },
+            { id: "game", label: "Ігри", icon: "🎮" },
+            { id: "admin", label: "Адмін", icon: "🛡" }
+          ]
+        : [
+            { id: "schedule", label: "Події", icon: "📅" },
+            { id: "roster", label: "Склад", icon: "👥" },
+            { id: "tactics", label: "Майданчик", icon: "🏐" },
+            { id: "game", label: "Ігри", icon: "🎮" },
+            { id: "cabinet", label: "Кабінет", icon: "👤" }
+          ];
+
+      app.innerHTML = `
+        <div class="app-shell">
+          <header class="top-header">
+            <div style="display:flex;align-items:center;gap:10px;cursor:pointer;" onclick="replaySplashScreen()" title="Показати вітальну заставку">
+              <div style="filter:drop-shadow(0 4px 10px rgba(239,68,68,0.4));">
+                ${renderClubCrestSvg(36, false)}
+              </div>
+              <div>
+                <div style="font-size:15px;font-weight:900;font-style:italic;line-height:1.1;">ВК «МЛИН»</div>
+                <div style="font-size:9px;color:#f87171;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;">Чернівці</div>
+              </div>
+            </div>
+            <button type="button" onclick="logout()" class="btn-ghost" style="padding:6px 10px;font-size:11px;">Вийти</button>
+          </header>
+
+          <main style="padding:12px 14px;display:flex;flex-direction:column;gap:12px;">
+            ${mainHtml}
+          </main>
+
+          <nav class="bottom-nav">
+            ${tabs
+              .map(
+                (t) => `
+                <button type="button" onclick="switchTab('${t.id}')" class="nav-btn ${state.activeTab === t.id ? "active" : ""}">
+                  <span style="font-size:16px;">${t.icon}</span>
+                  <span>${t.label}</span>
+                </button>
+              `
+              )
+              .join("")}
+          </nav>
+        </div>
+      `;
+    }
+
+    window.addEventListener("load", () => {
+      replaySplashScreen();
+
+      if (window.AndroidPush && window.AndroidPush.setBackendUrl && state.backendUrl) {
+        window.AndroidPush.setBackendUrl(state.backendUrl);
+      }
+
+      pullCloudState(true);
+      render();
+    });
+  </script>
+<script>
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(console.error));
+}
+</script></body>
+</html>
