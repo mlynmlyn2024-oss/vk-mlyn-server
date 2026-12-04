@@ -1,0 +1,9 @@
+{
+  "appId": "ua.vkmlin.teamhub",
+  "appName": "ВК МЛИН",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false
+  }
+}
