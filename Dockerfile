@@ -1,6 +1,9 @@
-FROM nginx:1.27-alpine
-COPY index.html /usr/share/nginx/html/index.html
-COPY manifest.webmanifest /usr/share/nginx/html/manifest.webmanifest
-COPY sw.js /usr/share/nginx/html/sw.js
+FROM node:22-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build:web && npm prune --omit=dev
+ENV NODE_ENV=production
 EXPOSE 8080
-RUN sed -i 's/listen       80;/listen       8080;/' /etc/nginx/conf.d/default.conf
+CMD ["npm","start"]
