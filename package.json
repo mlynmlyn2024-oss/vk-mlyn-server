@@ -1,12 +1,25 @@
 {
-"name": "vk-mlyn-server",
-"version": "2.0.0",
-"main": "server.js",
-"scripts": {
-"start": "node server.js"
-},
-"dependencies": {
-"cors": "^2.8.5",
-"express": "^4.19.2"
-}
+  "name": "vk-mlyn-team-hub",
+  "version": "2.1.0",
+  "private": true,
+  "description": "VK Mlyn Android app and API",
+  "scripts": {
+    "start": "node server.js",
+    "build:web": "node scripts/build-web.js",
+    "build:android": "npm run build:web && cap sync android",
+    "android:debug": "npm run build:android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/push-notifications": "^8.0.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "google-auth-library": "^10.5.0",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/cli": "^8.0.0",
+    "esbuild": "^0.25.0"
+  }
 }
