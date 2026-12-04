@@ -748,37 +748,20 @@
     }
 
     const STORAGE_KEYS = {
-      players: "vk_mlyn_base_players",
+      players: "vk_mlyn_base_players_v2",
       events: "vk_mlyn_base_events",
       lineup: "vk_mlyn_base_lineup",
-      session: "vk_mlyn_base_session",
-      adminCreds: "vk_mlyn_base_admin",
-      backendUrl: "vk_mlyn_base_backend",
+      session: "vk_mlyn_base_session_v2",
+      adminCreds: "vk_mlyn_base_admin_v2",
+      backendUrl: "vk_mlyn_base_backend_v2",
       pushLog: "vk_mlyn_base_push_log",
       gameScores: "vk_mlyn_base_game_scores",
       updatedAt: "vk_mlyn_base_updated_at"
     };
 
-    const INITIAL_PLAYERS = [
-      { id: "p1", number: 1, name: "Олександр Ковальчук", role: "Зв'язуючий", height: 186, login: "kovalchuk", pass: "1111", photo: "" },
-      { id: "p2", number: 4, name: "Максим Мельник", role: "Догравальник", height: 192, login: "melnyk", pass: "2222", photo: "" },
-      { id: "p3", number: 7, name: "Дмитро Ткачук", role: "Центральний", height: 198, login: "tkachuk", pass: "3333", photo: "" },
-      { id: "p4", number: 9, name: "Андрій Бойко", role: "Діагональний", height: 195, login: "boyko", pass: "4444", photo: "" },
-      { id: "p5", number: 10, name: "Іван Савчук", role: "Догравальник", height: 189, login: "savchuk", pass: "5555", photo: "" },
-      { id: "p6", number: 12, name: "Тарас Олійник", role: "Центральний", height: 196, login: "oliinyk", pass: "6666", photo: "" },
-      { id: "p7", number: 15, name: "Владислав Руденко", role: "Ліберо", height: 178, login: "rudenko", pass: "7777", photo: "" },
-      { id: "p8", number: 17, name: "Богдан Кравчук", role: "Зв'язуючий", height: 184, login: "kravchuk", pass: "8888", photo: "" },
-      { id: "p9", number: 2, name: "Роман Григорчук", role: "Догравальник", height: 190, login: "hryhorchuk", pass: "9999", photo: "" },
-      { id: "p10", number: 5, name: "Артем Павленко", role: "Діагональний", height: 194, login: "pavlenko", pass: "1010", photo: "" },
-      { id: "p11", number: 11, name: "Євген Шевчук", role: "Центральний", height: 197, login: "shevchuk", pass: "1112", photo: "" },
-      { id: "p12", number: 14, name: "Назар Мороз", role: "Ліберо", height: 180, login: "moroz", pass: "1212", photo: "" }
-    ];
+    const INITIAL_PLAYERS = [];
 
-    const INITIAL_LINEUP = {
-      z4: "p2", z3: "p3", z2: "p4",
-      z5: "p5", z6: "p6", z1: "p1",
-      libero: "p7"
-    };
+    const INITIAL_LINEUP = { z4: "", z3: "", z2: "", z5: "", z6: "", z1: "", libero: "" };
 
     function readNativeOrLocalRaw(key) {
       let localVal = null;
@@ -917,11 +900,11 @@
     }
 
     function generateRandomPass() {
-      return String(Math.floor(1000 + Math.random() * 9000));
+      const bytes = new Uint8Array(12); crypto.getRandomValues(bytes); return Array.from(bytes, (v) => String(v % 10)).join("");
     }
 
     function getCleanBackendUrl() {
-      return (state.backendUrl || "").trim().replace(/\/+$/, "");
+      return (state.backendUrl || "https://vk-mlyn-team.onrender.com").trim().replace(/\/+$/, "");
     }
 
     function isAdminSession() {
@@ -936,19 +919,13 @@
     function registerTokenOnBackend(token) {
       if (!token) return;
       latestFcmToken = token;
+      if (!state.session?.token) return;
       const base = getCleanBackendUrl();
       if (!base || !base.startsWith("http")) return;
-
-      const me = getCurrentPlayer();
       fetch(base + "/push/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token,
-          playerId: me ? me.id : isAdminSession() ? "admin" : "guest",
-          playerName: me ? me.name : isAdminSession() ? state.adminCreds.name : "Гравець",
-          role: isAdminSession() ? "admin" : "player"
-        })
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.session.token },
+        body: JSON.stringify({ token })
       }).catch(() => {});
     }
 
@@ -957,18 +934,17 @@
     };
 
     // =========================================================================
-    // СИНХРОНІЗАЦІЯ ДАНИХ КОМАНДИ З СЕРВЕРОМ RAILWAY (ЯКЩО ПІДКЛЮЧЕНО)
+    // СИНХРОНІЗАЦІЯ ДАНИХ КОМАНДИ З API
     // =========================================================================
 
     async function pushCloudState() {
-      if (isPullingCloudState) return;
+      if (isPullingCloudState || !state.session?.token) return;
       const base = getCleanBackendUrl();
       if (!base || !base.startsWith("http")) return;
-
       try {
-        await fetch(base + "/state", {
+        const res = await fetch(base + "/state", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.session.token },
           body: JSON.stringify({
             updatedAt: state.updatedAt || Date.now(),
             players: state.players,
@@ -978,10 +954,20 @@
             gameScores: state.gameScores
           })
         });
-      } catch (e) {}
+        if (res.status === 401) {
+          state.session = null;
+          saveJson(STORAGE_KEYS.session, null);
+          render();
+        } else if (res.status === 409) {
+          showToast("Такий логін вже використовується. Перевірте список гравців.");
+        }
+      } catch (e) {
+        console.error("State sync failed", e);
+      }
     }
 
     async function pullCloudState(silent = true) {
+      if (!state.session?.token) return;
       const base = getCleanBackendUrl();
       if (!base || !base.startsWith("http")) {
         if (!silent) showToast("Вкажіть адресу сервера у вкладці «Адмін» для синхронізації між телефонами");
@@ -989,7 +975,8 @@
       }
 
       try {
-        const res = await fetch(base + "/state");
+        const res = await fetch(base + "/state", { headers: { "Authorization": "Bearer " + state.session.token } });
+        if (res.status === 401) { state.session = null; saveJson(STORAGE_KEYS.session, null); render(); if (!silent) showToast("Сесія завершилася. Увійдіть повторно."); return; }
         if (!res.ok) return;
         const data = await res.json();
         if (!data || !data.ok || !data.state) {
@@ -1001,7 +988,7 @@
         }
 
         const remote = data.state;
-        const remoteUpdated = Number(remote.updatedAt) || 0;
+        const remoteUpdated = Number(data.updatedAt || remote.updatedAt) || 0;
 
         if (state.updatedAt > remoteUpdated && state.events.length > 0) {
           pushCloudState();
@@ -1010,7 +997,7 @@
         }
 
         isPullingCloudState = true;
-        if (Array.isArray(remote.players) && remote.players.length > 0) {
+        if (Array.isArray(remote.players)) {
           state.players = remote.players;
         }
         if (Array.isArray(remote.events)) {
@@ -1113,38 +1100,39 @@
       `;
     }
 
-    function handleLogin() {
+    async function handleLogin() {
       const login = (document.getElementById("login-input")?.value || "").trim().toLowerCase();
       const pass = (document.getElementById("pass-input")?.value || "").trim();
-
-      if (state.loginMode === "admin") {
-        if (login === state.adminCreds.login.toLowerCase() && pass === state.adminCreds.pass) {
-          state.session = { role: "admin" };
-          state.activeTab = "schedule";
-          persist(false);
-          if (latestFcmToken) registerTokenOnBackend(latestFcmToken);
-          pullCloudState(true);
-          render();
-        } else {
-          showToast("Невірний логін або пароль адміністратора");
+      if (!login || !pass) { showToast("Введіть логін і пароль"); return; }
+      try {
+        const response = await fetch(getCleanBackendUrl() + "/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ login, pass, role: state.loginMode })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok || !data.token) {
+          showToast(response.status === 401 ? "Невірний логін або пароль" : "Не вдалося увійти. Перевірте налаштування сервера.");
+          return;
         }
-      } else {
-        const player = state.players.find((p) => p.login.toLowerCase() === login && p.pass === pass);
-        if (player) {
-          state.session = { role: "player", playerId: player.id };
-          state.activeTab = "schedule";
-          persist(false);
-          if (latestFcmToken) registerTokenOnBackend(latestFcmToken);
-          pullCloudState(true);
-          render();
-        } else {
-          showToast("Невірний логін або пароль гравця");
-        }
+        state.session = { role: data.user.role, playerId: data.user.playerId, token: data.token };
+        state.activeTab = "schedule";
+        persist(false);
+        if (latestFcmToken) registerTokenOnBackend(latestFcmToken);
+        await pullCloudState(true);
+        render();
+      } catch (e) {
+        console.error("Login failed", e);
+        showToast("Сервер недоступний. Спробуйте ще раз.");
       }
     }
 
     function logout() {
       stopVolleyGameLoop();
+      const token = state.session?.token;
+      if (token) {
+        fetch(getCleanBackendUrl() + "/auth/logout", { method: "POST", headers: { "Authorization": "Bearer " + token } }).catch(() => {});
+      }
       state.session = null;
       persist(false);
       render();
@@ -1457,7 +1445,7 @@
         try {
           const res = await fetch(base + "/push/send", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + (state.session?.token || "") },
             body: JSON.stringify({ title, body, eventId: ev.id })
           });
           const data = await res.json();
@@ -1690,7 +1678,7 @@
 
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#121216;padding:6px 8px;border-radius:8px;">
                     <div style="font-size:11px;font-family:monospace;">
-                      Логін: <b style="color:#fff;">${esc(p.login)}</b> • Пароль: <b style="color:#34d399;">${esc(p.pass)}</b>
+                      Логін: <b style="color:#fff;">${esc(p.login)}</b> • Пароль: <b style="color:#34d399;">•••••• (захищено)</b>
                     </div>
                     <div style="display:flex;gap:4px;">
                       <button type="button" onclick="copyPlayerAccess('${p.id}')" class="btn-ghost" style="padding:4px 7px;font-size:10px;">📋 Копіювати</button>
@@ -1707,7 +1695,7 @@
         <div class="card" style="display:flex;flex-direction:column;gap:8px;">
           <div style="font-size:14px;font-weight:900;">🌐 Сервер синхронізації (необов'язково)</div>
           <div style="font-size:11px;color:var(--text-muted);">Якщо використовуєте сервер для обміну голосами між телефонами гравців, вкажіть його URL:</div>
-          <input id="backend-url-input" class="input-field" value="${esc(state.backendUrl)}" placeholder="https://vk-mlyn-server.up.railway.app" />
+          <input id="backend-url-input" class="input-field" value="${esc(state.backendUrl)}" placeholder="https://vk-mlyn-team.onrender.com" />
           <div style="display:flex;gap:8px;">
             <button type="button" onclick="saveBackendUrl()" class="btn-primary" style="flex:1;">💾 Зберегти сервер</button>
             <button type="button" onclick="pullCloudState(false)" class="btn-ghost">↻ Синхронізувати</button>
@@ -2528,5 +2516,6 @@
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(console.error));
 }
-</script></body>
+</script>
+<script type="module" src="/native.js"></script></body>
 </html>
