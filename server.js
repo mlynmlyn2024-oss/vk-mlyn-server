@@ -1,0 +1,50 @@
+const express=require("express"),cors=require("cors"),path=require("path"),crypto=require("crypto");
+const {promisify}=require("util"),{Pool}=require("pg"),{JWT}=require("google-auth-library");
+const scrypt=promisify(crypto.scrypt),app=express(),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:false},max:5});
+const port=Number(process.env.PORT||8080),sha=s=>crypto.createHash("sha256").update(s).digest("hex");
+app.disable("x-powered-by");app.use(cors({origin:true,allowedHeaders:["Content-Type","Authorization"],methods:["GET","POST","OPTIONS"]}));app.use(express.json({limit:"4mb"}));
+async function hash(p){const salt=crypto.randomBytes(16);return "scrypt$"+salt.toString("hex")+"$"+(await scrypt(String(p),salt,64)).toString("hex");}
+async function verify(p,s){try{const [k,salt,v]=s.split("$");if(k!=="scrypt")return false;const b=Buffer.from(v,"hex"),x=await scrypt(String(p),Buffer.from(salt,"hex"),b.length);return b.length===x.length&&crypto.timingSafeEqual(b,x);}catch(_){return false;}}
+function clean(s,a){s=s||{};return {players:(Array.isArray(s.players)?s.players:[]).map(p=>{const {pass,password,passwordHash,...v}=p||{};if(!a)delete v.login;return v;}),events:Array.isArray(s.events)?s.events:[],lineup:s.lineup||{},pushLog:Array.isArray(s.pushLog)?s.pushLog.slice(0,100):[],gameScores:s.gameScores||{juggle:{},spike:{}}};}
+function auth(q,r,n){const t=String(q.headers.authorization||"").replace(/^Bearer\\s+/i,"").trim();if(!t)return r.status(401).json({ok:false,error:"unauthorized"});pool.query("SELECT s.user_id,u.role,u.player_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.active=true",[sha(t)]).then(({rows})=>{if(!rows.length)return r.status(401).json({ok:false,error:"session_expired"});q.user=rows[0];n();}).catch(e=>{console.error("auth",e.message);r.status(503).json({ok:false,error:"database_unavailable"});});}
+function admin(q,r,n){if(!q.user||q.user.role!=="admin")return r.status(403).json({ok:false,error:"admin_only"});n();}
+async function init(){
+ const sql=[
+ "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,role TEXT NOT NULL CHECK(role IN ('admin','player')),player_id TEXT UNIQUE,login TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,active BOOLEAN NOT NULL DEFAULT TRUE)",
+ "CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires_at TIMESTAMPTZ NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS team_state(id INTEGER PRIMARY KEY CHECK(id=1),payload JSONB NOT NULL,updated_at BIGINT NOT NULL DEFAULT 0)",
+ "CREATE TABLE IF NOT EXISTS push_tokens(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+ "INSERT INTO team_state(id,payload) VALUES(1,'{\"players\":[],\"events\":[],\"lineup\":{\"z1\":\"\",\"z2\":\"\",\"z3\":\"\",\"z4\":\"\",\"z5\":\"\",\"z6\":\"\",\"libero\":\"\"},\"pushLog\":[],\"gameScores\":{\"juggle\":{},\"spike\":{}}}'::jsonb) ON CONFLICT(id) DO NOTHING"
+ ].join(";");
+ await pool.query(sql);
+ const login=String(process.env.ADMIN_LOGIN||"admin").trim().toLowerCase(),pass=String(process.env.ADMIN_PASSWORD||"");
+ if(pass.length<14)throw new Error("ADMIN_PASSWORD must be at least 14 characters.");
+ const r=await pool.query("SELECT id FROM users WHERE role='admin' LIMIT 1");
+ if(!r.rows.length)await pool.query("INSERT INTO users(id,role,login,password_hash) VALUES('admin','admin',$1,$2)",[login,await hash(pass)]);
+}
+app.get("/health",async(_q,r)=>{try{await pool.query("SELECT 1");r.json({ok:true,database:"connected"});}catch(_){r.status(503).json({ok:false,database:"unavailable"});}});
+app.post("/auth/login",async(q,r)=>{
+ const login=String(q.body?.login||"").trim().toLowerCase().slice(0,80),pass=String(q.body?.pass||"").slice(0,256),role=q.body?.role==="admin"?"admin":"player";
+ if(!login||!pass)return r.status(400).json({ok:false,error:"missing_credentials"});
+ try{const x=await pool.query("SELECT id,role,player_id,password_hash FROM users WHERE login=$1 AND role=$2 AND active=true",[login,role]);if(!x.rows.length||!(await verify(pass,x.rows[0].password_hash)))return r.status(401).json({ok:false,error:"invalid_credentials"});const u=x.rows[0];if(u.role==="player"&&!u.player_id)return r.status(403).json({ok:false,error:"player_not_linked"});const token=crypto.randomBytes(32).toString("base64url"),expires=new Date(Date.now()+30*86400000);await pool.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)",[sha(token),u.id,expires]);r.json({ok:true,token,expiresAt:expires.toISOString(),user:{role:u.role,playerId:u.player_id}});}catch(e){console.error("login",e.message);r.status(503).json({ok:false,error:"database_unavailable"});}
+});
+app.post("/auth/logout",auth,async(q,r)=>{const t=String(q.headers.authorization||"").replace(/^Bearer\\s+/i,"").trim();await pool.query("DELETE FROM sessions WHERE token_hash=$1",[sha(t)]);r.json({ok:true});});
+app.get("/state",auth,async(q,r)=>{try{const x=await pool.query("SELECT payload,updated_at FROM team_state WHERE id=1");r.json({ok:true,state:clean(x.rows[0]?.payload,q.user.role==="admin"),updatedAt:Number(x.rows[0]?.updated_at||0)});}catch(e){console.error("state read",e.message);r.status(503).json({ok:false,error:"database_unavailable"});}});
+async function syncAccounts(ps){const ids=[];for(const p of ps){const id=String(p.id||"").slice(0,100),login=String(p.login||"").trim().toLowerCase().slice(0,80),pass=String(p.pass||"").trim();if(!id)continue;ids.push(id);if(!login)continue;if(pass&&pass!=="••••••"&&!pass.includes("захищено"))await pool.query("INSERT INTO users(id,role,player_id,login,password_hash,active) VALUES($1,'player',$2,$3,$4,true) ON CONFLICT(player_id) DO UPDATE SET login=EXCLUDED.login,password_hash=EXCLUDED.password_hash,active=true",["player-"+id,id,login,await hash(pass)]);else await pool.query("UPDATE users SET login=$1,active=true WHERE role='player' AND player_id=$2",[login,id]);}await pool.query("UPDATE users SET active=false WHERE role='player' AND NOT(player_id=ANY($1::text[]))",[ids]);}
+app.post("/state",auth,async(q,r)=>{
+ const c=await pool.connect(),incoming=q.body||{},updated=Date.now();
+ try{await c.query("BEGIN");const x=await c.query("SELECT payload FROM team_state WHERE id=1 FOR UPDATE");let next=x.rows[0]?.payload||{players:[],events:[],lineup:{},pushLog:[],gameScores:{juggle:{},spike:{}}};
+ if(q.user.role==="admin"){const ps=Array.isArray(incoming.players)?incoming.players.slice(0,100):next.players;await syncAccounts(ps);next=clean(incoming,true);next.players=ps.map(p=>{const {pass,password,passwordHash,...v}=p||{};return v;});}
+ else{const id=q.user.player_id;if(!id){await c.query("ROLLBACK");return r.status(403).json({ok:false,error:"player_not_linked"});}const es=Array.isArray(incoming.events)?incoming.events:[],m=new Map(es.map(e=>[String(e.id),e]));next.events=(next.events||[]).map(e=>{const status=m.get(String(e.id))?.votes?.[id]?.status;return ["yes","maybe","no"].includes(status)?{...e,votes:{...(e.votes||{}),[id]:{status,updatedAt:updated}}}:e;});const p=(incoming.players||[]).find(v=>v.id===id);if(p&&typeof p.photo==="string"&&p.photo.length<=450000)next.players=(next.players||[]).map(v=>v.id===id?{...v,photo:p.photo}:v);for(const mode of ["juggle","spike"]){const score=Number(incoming.gameScores?.[mode]?.[id]);if(Number.isFinite(score)&&score>=0){next.gameScores[mode]=next.gameScores[mode]||{};next.gameScores[mode][id]=Math.max(Number(next.gameScores[mode][id]||0),score);}}}
+ await c.query("UPDATE team_state SET payload=$1::jsonb,updated_at=$2 WHERE id=1",[JSON.stringify(next),updated]);await c.query("COMMIT");r.json({ok:true,updatedAt:updated});
+ }catch(e){await c.query("ROLLBACK").catch(()=>{});console.error("state write",e.message);r.status(e.code==="23505"?409:500).json({ok:false,error:e.code==="23505"?"login_already_used":"state_write_failed"});}finally{c.release();}
+});
+app.post("/push/register",auth,async(q,r)=>{const t=String(q.body?.token||"").trim();if(!t||t.length>4096)return r.status(400).json({ok:false,error:"invalid_token"});try{await pool.query("INSERT INTO push_tokens(token,user_id) VALUES($1,$2) ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id,updated_at=NOW()",[t,q.user.user_id]);r.json({ok:true});}catch(_){r.status(500).json({ok:false,error:"push_register_failed"});}});
+app.post("/push/send",auth,admin,async(q,r)=>{
+ const project=process.env.FCM_PROJECT_ID,email=process.env.FCM_CLIENT_EMAIL,key=String(process.env.FCM_PRIVATE_KEY||"").replace(/\\\\n/g,"\\n");
+ if(!project||!email||!key)return r.status(503).json({ok:false,error:"firebase_not_configured"});
+ try{const jwt=new JWT({email,key,scopes:["https://www.googleapis.com/auth/firebase.messaging"]}),access=await jwt.getAccessToken(),list=await pool.query("SELECT token FROM push_tokens");let sent=0,failed=0;for(const item of list.rows){const x=await fetch("https://fcm.googleapis.com/v1/projects/"+project+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+access.token,"Content-Type":"application/json"},body:JSON.stringify({message:{token:item.token,notification:{title:String(q.body?.title||"ВК Млин").slice(0,120),body:String(q.body?.body||"").slice(0,500)}}})});if(x.ok)sent++;else failed++;}r.json({ok:true,sent,failed,total:list.rows.length});}catch(e){console.error("FCM",e.message);r.status(502).json({ok:false,error:"firebase_send_failed"});}
+});
+app.use(express.static(path.join(__dirname,"www"),{index:false,maxAge:"1h"}));
+app.get("*",(_q,r)=>r.sendFile(path.join(__dirname,"www","index.html")));
+(async()=>{if(!process.env.DATABASE_URL)throw new Error("DATABASE_URL is required.");for(let i=1;i<=12;i++){try{await init();app.listen(port,"0.0.0.0",()=>console.log("VK Mlyn API listening on "+port));return;}catch(e){console.error("DB startup "+i+"/12:",e.message);if(i===12)throw e;await new Promise(x=>setTimeout(x,5000));}}})().catch(e=>{console.error("Fatal startup error:",e.message);process.exit(1);});
