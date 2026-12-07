@@ -749,14 +749,14 @@
 
     const STORAGE_KEYS = {
       players: "vk_mlyn_base_players_v2",
-      events: "vk_mlyn_base_events",
-      lineup: "vk_mlyn_base_lineup",
+      events: "vk_mlyn_base_events_v2",
+      lineup: "vk_mlyn_base_lineup_v2",
       session: "vk_mlyn_base_session_v2",
       adminCreds: "vk_mlyn_base_admin_v2",
       backendUrl: "vk_mlyn_base_backend_v2",
-      pushLog: "vk_mlyn_base_push_log",
-      gameScores: "vk_mlyn_base_game_scores",
-      updatedAt: "vk_mlyn_base_updated_at"
+      pushLog: "vk_mlyn_base_push_log_v2",
+      gameScores: "vk_mlyn_base_game_scores_v2",
+      updatedAt: "vk_mlyn_base_updated_at_v2"
     };
 
     const INITIAL_PLAYERS = [];
@@ -828,7 +828,7 @@
       events: loadJson(STORAGE_KEYS.events, []),
       lineup: loadJson(STORAGE_KEYS.lineup, INITIAL_LINEUP),
       session: loadJson(STORAGE_KEYS.session, null),
-      adminCreds: loadJson(STORAGE_KEYS.adminCreds, { name: "Адміністратор", login: "admin", pass: "admin" }),
+      adminCreds: { name: "Адміністратор", login: "admin", pass: "" },
       backendUrl: readNativeOrLocalRaw(STORAGE_KEYS.backendUrl) || "",
       pushLog: loadJson(STORAGE_KEYS.pushLog, []),
       gameScores: loadJson(STORAGE_KEYS.gameScores, { juggle: {}, spike: {} }),
@@ -904,7 +904,7 @@
     }
 
     function getCleanBackendUrl() {
-      return (state.backendUrl || "https://vk-mlyn-team.onrender.com").trim().replace(/\/+$/, "");
+      return (state.backendUrl || "https://vk-mlyn-api.onrender.com").trim().replace(/\/+$/, "");
     }
 
     function isAdminSession() {
@@ -990,12 +990,6 @@
         const remote = data.state;
         const remoteUpdated = Number(data.updatedAt || remote.updatedAt) || 0;
 
-        if (state.updatedAt > remoteUpdated && state.events.length > 0) {
-          pushCloudState();
-          if (!silent) showToast("Локальні зміни відправлено на сервер!");
-          return;
-        }
-
         isPullingCloudState = true;
         if (Array.isArray(remote.players)) {
           state.players = remote.players;
@@ -1045,10 +1039,13 @@
         writeNativeAndLocalRaw(STORAGE_KEYS.updatedAt, String(state.updatedAt));
       }
 
-      saveJson(STORAGE_KEYS.players, state.players);
+      saveJson(STORAGE_KEYS.players, state.players.map((player) => {
+        const { pass, password, passwordHash, ...safe } = player || {};
+        return safe;
+      }));
       saveJson(STORAGE_KEYS.events, state.events);
       saveJson(STORAGE_KEYS.lineup, state.lineup);
-      saveJson(STORAGE_KEYS.adminCreds, state.adminCreds);
+      // Admin credentials are never stored on the device.
       saveJson(STORAGE_KEYS.pushLog, state.pushLog);
       saveJson(STORAGE_KEYS.gameScores, state.gameScores);
       writeNativeAndLocalRaw(STORAGE_KEYS.backendUrl, state.backendUrl || "");
@@ -1695,7 +1692,7 @@
         <div class="card" style="display:flex;flex-direction:column;gap:8px;">
           <div style="font-size:14px;font-weight:900;">🌐 Сервер синхронізації (необов'язково)</div>
           <div style="font-size:11px;color:var(--text-muted);">Якщо використовуєте сервер для обміну голосами між телефонами гравців, вкажіть його URL:</div>
-          <input id="backend-url-input" class="input-field" value="${esc(state.backendUrl)}" placeholder="https://vk-mlyn-team.onrender.com" />
+          <input id="backend-url-input" class="input-field" value="${esc(state.backendUrl)}" placeholder="https://vk-mlyn-api.onrender.com" />
           <div style="display:flex;gap:8px;">
             <button type="button" onclick="saveBackendUrl()" class="btn-primary" style="flex:1;">💾 Зберегти сервер</button>
             <button type="button" onclick="pullCloudState(false)" class="btn-ghost">↻ Синхронізувати</button>
