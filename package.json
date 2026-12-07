@@ -1,6 +1,6 @@
 {
   "name": "vk-mlyn-team-hub",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "description": "VK Mlyn Android app and API",
   "scripts": {
@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",
-    "@capacitor/push-notifications": "^8.0.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "google-auth-library": "^10.5.0",
