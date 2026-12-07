@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#08080a" />
   <meta name="description" content="Командний додаток ВК Млин Чернівці" />
   <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-title" content="ВК МЛИН" />
   <title>ВК МЛИН Чернівці — Team Hub</title>
   <style>
     :root {
@@ -117,6 +120,17 @@
       filter: drop-shadow(0 18px 38px rgba(220, 38, 38, 0.52));
       animation: splashFloat 3s ease-in-out 1s infinite;
     }
+
+    .vk-mlyn-app-icon {
+      display: block;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+
+    .splash-app-icon { width: 246px; height: 246px; object-fit: contain; }
+    .login-app-icon { width: 116px; height: 116px; }
+    .header-app-icon { width: 36px; height: 36px; }
+    .court-app-watermark { width: 120px; height: 120px; filter: saturate(0.8); }
 
     .splash-crest-float::after {
       content: "";
@@ -734,12 +748,17 @@
       drawSparks();
     }
 
+    function renderAppIcon(sizePx, variantClass = "") {
+      const size = Math.max(16, Number(sizePx) || 40);
+      return '<img class="vk-mlyn-app-icon ' + variantClass + '" src="/assets/vk-mlyn-icon.png" width="' + size + '" height="' + size + '" alt="Герб ВК Млин" style="width:' + size + 'px;height:' + size + 'px;" />';
+    }
+
     function replaySplashScreen() {
       const sp = document.getElementById("club-splash");
       const holder = document.getElementById("splash-crest-container");
       if (!sp || !holder) return;
       sp.classList.remove("fade-out");
-      holder.innerHTML = renderClubCrestSvg(246, true);
+      holder.innerHTML = renderAppIcon(246, "splash-app-icon");
       initSplashSparks();
       clearTimeout(sp._hideTimer);
       sp._hideTimer = setTimeout(() => {
@@ -1074,7 +1093,7 @@
         <div class="app-shell" style="padding:24px 16px;display:flex;flex-direction:column;justify-content:center;">
           <div style="display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px;">
             <div style="filter:drop-shadow(0 10px 24px rgba(220,38,38,0.45));margin-bottom:10px;">
-              ${renderClubCrestSvg(116, false)}
+              ${renderAppIcon(116, "login-app-icon")}
             </div>
             <div style="font-size:24px;font-weight:900;font-style:italic;letter-spacing:1px;">ВК «МЛИН»</div>
             <div style="font-size:11px;color:#f87171;font-weight:800;letter-spacing:3px;text-transform:uppercase;">Чернівці • Team Hub</div>
@@ -1548,7 +1567,7 @@
 
         <div class="court-grid">
           <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0.14;pointer-events:none;">
-            ${renderClubCrestSvg(120, false)}
+            ${renderAppIcon(120, "court-app-watermark")}
           </div>
           <div class="court-net">▲ СІТКА • ПЕРЕДНЯ ЛІНІЯ ▲</div>
           ${zones.map((z) => renderZoneBox(z.key, z.label)).join("")}
@@ -2473,7 +2492,7 @@
           <header class="top-header">
             <div style="display:flex;align-items:center;gap:10px;cursor:pointer;" onclick="replaySplashScreen()" title="Показати вітальну заставку">
               <div style="filter:drop-shadow(0 4px 10px rgba(239,68,68,0.4));">
-                ${renderClubCrestSvg(36, false)}
+                ${renderAppIcon(36, "header-app-icon")}
               </div>
               <div>
                 <div style="font-size:15px;font-weight:900;font-style:italic;line-height:1.1;">ВК «МЛИН»</div>
