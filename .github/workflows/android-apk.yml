@@ -11,7 +11,10 @@ on:
       - "render.yaml"
       - "capacitor.config.json"
       - "native.js"
+      - "assets/**"
       - "scripts/**"
+      - "manifest.webmanifest"
+      - "sw.js"
       - ".github/workflows/android-apk.yml"
 
 jobs:
@@ -34,13 +37,16 @@ jobs:
         run: |
           node --check server.js
           node --check scripts/build-web.js
+          node --check scripts/apply-branding.js
           node --check native.js
-      - name: Build web assets
+      - name: Build web assets and PWA icons
         run: npm run build:web
       - name: Generate Android project
         run: npx cap add android
       - name: Sync Capacitor
         run: npx cap sync android
+      - name: Apply official Android app icon
+        run: npm run brand:android
       - name: Build debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - name: Upload APK artifact
