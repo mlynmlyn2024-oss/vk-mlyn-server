@@ -302,7 +302,9 @@ app.post("/push/send", authRequired, adminRequired, async (req, res) => {
       key: privateKey,
       scopes: ["https://www.googleapis.com/auth/firebase.messaging"]
     });
-    const accessToken = await jwt.getAccessToken();
+    const accessResult = await jwt.getAccessToken();
+    const accessToken = typeof accessResult === "string" ? accessResult : accessResult && accessResult.token;
+    if (!accessToken) throw new Error("Firebase OAuth access token was not returned.");
     const tokens = await pool.query("SELECT token FROM push_tokens");
     let sent = 0;
     let failed = 0;
