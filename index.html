@@ -1447,7 +1447,11 @@
           });
           const data = await res.json();
           if (data.ok) {
-            showToast("Нагадування надіслано команді!");
+            showToast("Надіслано: " + data.sent + " • Помилок: " + data.failed);
+            return;
+          }
+          if (data.error === "firebase_not_configured") {
+            showToast("Push ще не підключені до Firebase.");
             return;
           }
         } catch (e) {}
@@ -1675,7 +1679,7 @@
 
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#121216;padding:6px 8px;border-radius:8px;">
                     <div style="font-size:11px;font-family:monospace;">
-                      Логін: <b style="color:#fff;">${esc(p.login)}</b> • Пароль: <b style="color:#34d399;">•••••• (захищено)</b>
+                      Логін: <b style="color:#fff;">${esc(p.login)}</b> • Пароль: <b style="color:#34d399;">прихований</b>
                     </div>
                     <div style="display:flex;gap:4px;">
                       <button type="button" onclick="copyPlayerAccess('${p.id}')" class="btn-ghost" style="padding:4px 7px;font-size:10px;">📋 Копіювати</button>
@@ -1808,11 +1812,12 @@
       if (!isAdminSession()) return;
       const p = state.players.find((x) => x.id === playerId);
       if (!p) return;
-      const text = `ВК «МЛИН» Чернівці\nГравець: ${p.name} (#${p.number})\nЛогін: ${p.login}\nПароль: ${p.pass}`;
+      const passwordLine = p.pass ? "Пароль: " + p.pass : "Пароль: створіть новий через кнопку скидання."; 
+      const text = "ВК «МЛИН» Чернівці" + "\nГравець: " + p.name + " (#" + p.number + ")" + "\nЛогін: " + p.login + "\n" + passwordLine;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).catch(() => {});
       }
-      showToast(`Скопійовано: ${p.login} / ${p.pass}`);
+      showToast(p.pass ? "Скопійовано доступи: " + p.login : "Логін скопійовано. Для нового пароля натисніть ↻.");
     }
 
     function saveBackendUrl() {
