@@ -1,3 +1,7 @@
-import {Capacitor} from "@capacitor/core";
-import {PushNotifications} from "@capacitor/push-notifications";
-if(Capacitor.isNativePlatform()){const init=async()=>{try{let p=await PushNotifications.checkPermissions();if(p.receive!=="granted")p=await PushNotifications.requestPermissions();if(p.receive!=="granted")return;await PushNotifications.addListener("registration",t=>window.onNativeFcmToken?.(t.value));await PushNotifications.addListener("registrationError",e=>console.error("FCM registration",e));await PushNotifications.addListener("pushNotificationReceived",n=>window.dispatchEvent(new CustomEvent("vk-mlyn-push",{detail:n})));await PushNotifications.addListener("pushNotificationActionPerformed",a=>window.dispatchEvent(new CustomEvent("vk-mlyn-push-action",{detail:a})));await PushNotifications.register();}catch(e){console.error("Native push unavailable",e);}};window.addEventListener("load",init,{once:true});}
+import { Capacitor } from "@capacitor/core";
+
+// Keep native startup independent from Firebase. Push registration is enabled
+// only after a Firebase Android app and google-services.json are configured.
+if (Capacitor.isNativePlatform()) {
+  window.VK_MLYN_NATIVE_APP = true;
+}
