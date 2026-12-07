@@ -1,13 +1,14 @@
 {
   "name": "vk-mlyn-team-hub",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "description": "VK Mlyn Android app and API",
   "scripts": {
     "start": "node server.js",
     "build:web": "node scripts/build-web.js",
-    "build:android": "npm run build:web && cap sync android",
-    "android:debug": "npm run build:android && cd android && ./gradlew assembleDebug"
+    "build:android": "npm run build:web && cap sync android && npm run brand:android",
+    "android:debug": "npm run build:android && cd android && ./gradlew assembleDebug",
+    "brand:android": "node scripts/apply-branding.js"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@capacitor/android": "^8.0.0",
     "@capacitor/cli": "^8.0.0",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "sharp": "^0.34.3"
   }
 }
