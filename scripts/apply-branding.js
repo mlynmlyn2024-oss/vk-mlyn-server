@@ -51,7 +51,7 @@ async function main() {
   fs.writeFileSync(path.join(adaptiveDir, "ic_launcher.xml"), adaptiveXml);
   fs.writeFileSync(path.join(adaptiveDir, "ic_launcher_round.xml"), adaptiveXml);
   fs.writeFileSync(
-    path.join(valuesDir, "vk_mlyn_launcher.xml"),
+    path.join(valuesDir, "ic_launcher_background.xml"),
     `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#08080A</color>
